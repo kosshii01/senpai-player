@@ -10,7 +10,7 @@ Status: not submitted, not physically verified for the proposed release.
 - Intended fixed identity: FM-1_114514 (confirm availability with the Hub before submission).
 - Dedicated installer: https://kosshii01.github.io/senpai-player/
 - License: GPL-3.0; no distributed music, samples or ROMs.
-- Card: docs/card.png, 240×240. It is an illustrative mockup derived from the original firmware framebuffer, not a physical screenshot. The fictional title ISLANDERS.wav and labels 08/10, 3:64, 8:10 are display-only; actual time formatting is unchanged. If the Hub requests a literal screenshot, use a verified capture instead.
+- Card: docs/card.png, 240×240. It is an illustrative mockup derived from the original firmware framebuffer, not a physical screenshot. The fictional title ISLANDERS.wav and labels 08/10, 1:14, 5:14 are display-only; actual time formatting is unchanged. If the Hub requests a literal screenshot, use a verified capture instead.
 - The original assets/lcd-preview.png is preserved.
 
 ## Before publishing the candidate
@@ -33,3 +33,6 @@ The owner must submit, confirm the email and supply the actual ownership verific
 On the hub-release branch, GitHub Actions builds and tests v1.1.4 without deploying it to the public site. Download the FWSC candidate artifact and its SHA256SUMS.txt from the successful workflow run. It contains an empty audio bank and is for owner verification only until the checklist is complete.
 For populated-bank tests, download the local-manager artifact, extract it, open a terminal in the extracted folder containing index.html and run `python -m http.server 8100 --bind 127.0.0.1`. Open http://127.0.0.1:8100/ in Chrome or Edge and prepare an audio bank there. The live public Manager remains v0.9.2 until the new identity has been verified.
 For the Hub listing, use the exact empty-bank package and record its SHA-256; separately verify a personally populated package. The public GitHub release and Pages deployment must use the same candidate source after real-device verification.
+
+## Owner-reported hardware test (2026-12-12)
+The owner reports successfully installing SENPAI PLAYER on a real FM-1, running it, and switching to another custom firmware. Exact SENPAI version/package identity and the starting/return firmware versions remain to be confirmed. This is not yet a verified test of the v1.1.4 release candidate or all Hub-required paths.
