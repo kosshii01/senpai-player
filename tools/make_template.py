@@ -12,7 +12,8 @@ def placeholder():
 def main():
     a=argparse.ArgumentParser();a.add_argument('phase',choices=['prepare','publish']);a.add_argument('foma',type=pathlib.Path);a.add_argument('out',type=pathlib.Path);v=a.parse_args();p=placeholder()
     if v.phase=='prepare':
-        (v.foma/'src/bank_slot.h').write_text('#pragma once\nstatic const uint8_t senpai_bank[]={\n'+''.join(','.join(map(str,p[i:i+32]))+',\n' for i in range(0,len(p),32))+'};\n#define senpai_bank_size ((uint32_t)sizeof(senpai_bank))\n')
+        (v.foma/'src/bank_slot.h').write_text('#pragma once\n#include <stdint.h>\nextern const uint8_t senpai_bank[];\n#define senpai_bank_size '+str(CAP)+'u\n')
+        (v.foma/'src/bank_slot.c').write_text('#include <stdint.h>\n__attribute__((used,aligned(4))) const uint8_t senpai_bank[]={\n'+''.join(','.join(map(str,p[i:i+32]))+',\n' for i in range(0,len(p),32))+'};\n')
     else:
         b=(v.foma/'build/fm1/firmware.bin').read_bytes();fw=(v.foma/'build/web/firmware.fwsc').read_bytes();status=json.loads((v.foma/'build/web/build.json').read_text())
         assert status['fwsc'] and len(b)<=SLOT and b.count(p)==1

@@ -1,10 +1,23 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef SP_PATCH_TEST
+#include "main.c"
+#else
 #define SP_TEST_BANK "testbank.h"
 #include "../src/main.c"
+#endif
+#include <stdlib.h>
 static int btn=-1,key=-1,enc[7];static uint32_t tm;
 uint32_t millis(void){return tm+=10;}int32_t encoder(int n){int x=enc[n];enc[n]=0;return x;}int button_pressed(int n){if(n==btn){btn=-1;return 1;}return 0;}int key_pressed(int n){if(n==key){key=-1;return 1;}return 0;}void clear(uint16_t c){(void)c;}void rect(int a,int b,int c,int d,uint16_t e){(void)a;(void)b;(void)c;(void)d;(void)e;}int text(int x,int y,const char*s,uint16_t c,int f){(void)y;(void)c;(void)f;return x+8*strlen(s);}void led_key(int a,int b){(void)a;(void)b;}void led_button(int a,int b){(void)a;(void)b;}
+static int query=-1,reply[10],replies;
+int midi_read(uint8_t*s,uint8_t*a,uint8_t*b){if(query<0)return 0;*s=0xbf;*a=119;*b=query;query=-1;return 1;}
+void midi_send(uint8_t s,uint8_t a,uint8_t b){assert(s==0xbf&&a>=110&&a<=119&&replies<10);assert(a==110+replies);reply[replies++]=b;}
+static void check_status(void){query=42;replies=0;loop();assert(replies==10&&reply[0]==42&&reply[9]==42&&reply[1]==bank.error&&reply[2]+128*reply[3]==bank.count);uint32_t c=0;for(unsigned j=0;j<5;j++)c|=(uint32_t)reply[4+j]<<(7*j);assert(c==(bank.error?0:sp_u32(bank.bytes+12)));}
 static int32_t out[512];static int block(void){memset(out,0,sizeof out);audio(out,256);int nz=0;for(int i=0;i<512;i+=2){assert(out[i]==out[i+1]);nz|=out[i]!=0;}return nz;}
 static void press(int b){btn=b;loop();block();}static void trigger(int k){key=k;loop();block();}
-int main(void){assert(!block());setup();assert(bank.count==5);block();assert(playing&&track==0);press(BTN_HOME);assert(!playing&&pos==0&&!block());press(BTN_OCT_UP);assert(!playing&&track==1&&pos==0&&!block());press(BTN_PLAY);assert(playing&&pos>0);press(BTN_OCT_UP);assert(playing&&track==2);press(BTN_PLAY);assert(!playing);unsigned hold=pos;assert(!block()&&pos==hold);press(BTN_PLAY);assert(playing&&pos>hold);press(BTN_SEL);assert(mode==1&&!playing);trigger(4);assert(track==4&&playing);for(int i=0;i<20;i++)block();unsigned p=pos;trigger(4);assert(playing&&pos<p);for(int i=0;i<500&&playing;i++)block();assert(!playing&&ended);loop();assert(!playing_req);press(BTN_PLAY);assert(playing);press(BTN_HOME);assert(!playing&&!block());press(BTN_GLO);assert(show_qr);press(BTN_GLO);assert(!show_qr);puts("PASS transport: boot autoplay, stopped selection, playing selection, pause/resume, soundboard retrigger, natural end, stop, QR");}
+int main(int argc,char**argv){assert(!block());setup();check_status();
+#ifdef SP_PATCH_TEST
+assert(argc==3&&bank.count==(unsigned)atoi(argv[1])&&bank.error==(unsigned)atoi(argv[2]));if(bank.count!=5){block();if(bank.count){assert(playing);/* the synthetic repeated frame can begin with silence */}else assert(!block());puts("PASS post-link patched bank boot and MIDI status");return 0;}
+#endif
+assert(bank.count==5);block();assert(playing&&track==0);press(BTN_HOME);assert(!playing&&pos==0&&!block());press(BTN_OCT_UP);assert(!playing&&track==1&&pos==0&&!block());press(BTN_PLAY);assert(playing&&pos>0);press(BTN_OCT_UP);assert(playing&&track==2);press(BTN_PLAY);assert(!playing);unsigned hold=pos;assert(!block()&&pos==hold);press(BTN_PLAY);assert(playing&&pos>hold);press(BTN_SEL);assert(mode==1&&!playing);trigger(4);assert(track==4&&playing);for(int i=0;i<20;i++)block();unsigned p=pos;trigger(4);assert(playing&&pos<p);for(int i=0;i<500&&playing;i++)block();assert(!playing&&ended);loop();assert(!playing_req);press(BTN_PLAY);assert(playing);press(BTN_HOME);assert(!playing&&!block());press(BTN_GLO);assert(show_qr);press(BTN_GLO);assert(!show_qr);puts("PASS transport: boot autoplay, stopped selection, playing selection, pause/resume, soundboard retrigger, natural end, stop, QR");}

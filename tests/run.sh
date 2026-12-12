@@ -17,4 +17,5 @@ cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined tests/host.c -o "$tm
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -Itests -I"$tmp" tests/transport.c -o "$tmp/transport"
 "$tmp/transport"
 cc -Wall -Wextra -Itests -c src/main.c -o "$tmp/main.o"
+python3 tests/test_patch.py "$tmp"
 python3 -m py_compile tools/build_local.py

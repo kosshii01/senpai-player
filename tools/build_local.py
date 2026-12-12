@@ -14,7 +14,8 @@ def main():
   if sorted(x.name for x in (w/'src').glob('*.c'))!=['main.c']:raise RuntimeError('Unexpected upstream source layout')
   for x in (ROOT/'src').glob('*'):shutil.copy2(x,w/'src'/x.name)
   def array(data):return ''.join(','.join(map(str,data[i:i+32]))+',\n' for i in range(0,len(data),32))
-  (w/'src/bank_slot.h').write_text('#pragma once\nstatic const uint8_t senpai_bank[]={\n'+array(b)+'};\n#define senpai_bank_size ((uint32_t)sizeof(senpai_bank))\n')
+  (w/'src/bank_slot.h').write_text('#pragma once\n#include <stdint.h>\nextern const uint8_t senpai_bank[];\n#define senpai_bank_size '+str(len(b))+'u\n')
+  (w/'src/bank_slot.c').write_text('#include <stdint.h>\nconst uint8_t senpai_bank[]={\n'+array(b)+'};\n')
   import qrcode
   q=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,border=4);q.add_data(a.qr_url);q.make(fit=True);m=q.get_matrix()
   if len(m)>39:raise ValueError('QR URL too long for layout')
