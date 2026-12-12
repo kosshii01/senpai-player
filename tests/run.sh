@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 node --check docs/codec.js
 node --check docs/manager.js
+node --check docs/lcd.js
+node tests/benchmark_natural.js
 node tests/test_progress.mjs
 node tests/make_fixture.js "$tmp"
 python3 - "$tmp" <<'PY'
@@ -14,6 +16,7 @@ PY
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined tests/host.c -o "$tmp/host"
 "$tmp/host" "$tmp"
 "$tmp/host" "$tmp" legacy
+"$tmp/host" "$tmp" bitmap
 "$tmp/host" "$tmp" bad-rank
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -Itests -I"$tmp" tests/transport.c -o "$tmp/transport"
 "$tmp/transport"
