@@ -28,3 +28,8 @@ Test the exact release on a real FM-1:
 https://thefirmwarehub.com/submit/
 Use the dedicated installer rather than the Hub's one-click installation: users need to prepare an audio bank; a standalone release package contains no audio and shows the manager QR. Request "Install on its page".
 The owner must submit, confirm the email and supply the actual ownership verification code for fmhub.json. Do not invent the code or test results.
+
+## Candidate build artifacts
+On the hub-release branch, GitHub Actions builds and tests v1.1.4 without deploying it to the public site. Download the FWSC candidate artifact and its SHA256SUMS.txt from the successful workflow run. It contains an empty audio bank and is for owner verification only until the checklist is complete.
+For populated-bank tests, download the local-manager artifact, extract it, open a terminal in the extracted folder containing index.html and run `python -m http.server 8100 --bind 127.0.0.1`. Open http://127.0.0.1:8100/ in Chrome or Edge and prepare an audio bank there. The live public Manager remains v0.9.2 until the new identity has been verified.
+For the Hub listing, use the exact empty-bank package and record its SHA-256; separately verify a personally populated package. The public GitHub release and Pages deployment must use the same candidate source after real-device verification.
