@@ -10,7 +10,7 @@ def main():
  if out.exists():p.error('output already exists')
  if not 32<=len(b)<=480*1024 or b[:4]!=b'SPB1' or struct.unpack_from('<H',b,4)[0]!=1 or struct.unpack_from('<I',b,8)[0]!=len(b) or zlib.crc32(b[32:])!=struct.unpack_from('<I',b,12)[0]:p.error('invalid bank')
  with tempfile.TemporaryDirectory(prefix='senpai-') as d:
-  w=pathlib.Path(d)/'foma';run('git','clone','--no-checkout','https://github.com/konsumer/foma.git',str(w));run('git','checkout','--detach',REF,cwd=w)
+  w=pathlib.Path(d)/'foma';run('git','clone','--no-checkout','https://github.com/konsumer/foma.git',str(w));run('git','checkout','--detach',REF,cwd=w);run(sys.executable,str(ROOT/'tools/patch_foma_identity.py'),str(w))
   if sorted(x.name for x in (w/'src').glob('*.c'))!=['main.c']:raise RuntimeError('Unexpected upstream source layout')
   for x in (ROOT/'src').glob('*'):shutil.copy2(x,w/'src'/x.name)
   run(sys.executable,str(ROOT/'tools/gen_lcd_font.py'),str(w/'src/lcd_aa_generated.h'))

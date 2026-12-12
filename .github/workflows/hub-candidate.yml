@@ -1,0 +1,78 @@
+name: Build Hub release candidate (no deployment)
+on:
+  push:
+    branches: [hub-release]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hub-release
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare antialiased UI font tools
+        run: |
+          python3 -m pip install pillow
+          sudo apt-get install -y fonts-dejavu-core
+      - run: sh tests/run.sh
+      - name: Measure codec improvement
+        run: node tests/benchmark_codec.js
+      - name: Build reserved-slot hardware target
+        run: |
+          set -euo pipefail
+          git clone https://github.com/konsumer/foma.git "$RUNNER_TEMP/foma"
+          cd "$RUNNER_TEMP/foma"
+          git checkout --detach 885100f027356014b42a1d9c7d9902eb3ac41801
+          python3 "$GITHUB_WORKSPACE/tools/patch_foma_identity.py" "$PWD"
+          cp "$GITHUB_WORKSPACE"/src/* src/
+          python3 "$GITHUB_WORKSPACE/tools/gen_lcd_font.py" src/lcd_aa_generated.h
+          cp "$GITHUB_WORKSPACE/firmware.json" .
+          python "$GITHUB_WORKSPACE/tools/make_template.py" prepare "$PWD" "$GITHUB_WORKSPACE/docs/target"
+          docker pull --platform linux/amd64 konsumer/foma-toolchain
+          IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' konsumer/foma-toolchain)"
+          echo "Toolchain: $IMAGE"
+          docker run --rm --init --platform linux/amd64 -v "$PWD:/work" -w /work "$IMAGE" python3 tools/build.py
+          python "$GITHUB_WORKSPACE/tools/make_template.py" publish "$PWD" "$GITHUB_WORKSPACE/docs/target"
+      - name: Publish version-matched template paths
+        run: |
+          mkdir -p docs/target/1.1.4
+          cp docs/target/manifest.json docs/target/template.bin docs/target/1.1.4/
+      - name: Verify browser FWSC builder
+        run: |
+          mkdir -p "$RUNNER_TEMP/test-bank"
+          node tests/make_fixture.js "$RUNNER_TEMP/test-bank"
+          node tests/test_pack.mjs "$RUNNER_TEMP/test-bank" docs/target
+          python tests/check_fwsc.py "$RUNNER_TEMP/test-bank" docs/target "$RUNNER_TEMP/foma/tools/fm1pkg_make.py"
+      - name: Verify real-browser manager and local persistence
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          python tests/browser_v020.py
+      - name: Reject private media
+        run: |
+          test -z "$(find docs -type f \( -iname '*.spb' -o -iname '*.senpai' -o -iname '*.fwsc' -o -iname '*.rfm1' -o -iname '*.wav' -o -iname '*.mp3' -o -iname '*.flac' -o -iname '*.m4a' \) -print)"
+      - name: Prepare exact empty-bank release candidate
+        run: |
+          set -euo pipefail
+          mkdir -p release-candidate
+          cp "$RUNNER_TEMP/test-bank/empty.fwsc" release-candidate/SENPAI-PLAYER-v1.1.4.fwsc
+          cd release-candidate
+          sha256sum SENPAI-PLAYER-v1.1.4.fwsc > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SENPAI-PLAYER-v1.1.4-FWSC-candidate
+          path: release-candidate
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SENPAI-PLAYER-v1.1.4-local-manager
+          path: docs
+          if-no-files-found: error

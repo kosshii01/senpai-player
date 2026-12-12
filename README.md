@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.9.2 — development prototype
+# SENPAI PLAYER v1.1.4 — release candidate (hardware verification pending)
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -56,7 +56,7 @@ Not a perceptual quality guarantee. Lossy downmix/low-pass and compression chang
 
 ### Build candidate locally (not verified)
 
-Requires Python, Git, Docker Desktop. Pin: Foma commit `885100f027356014b42a1d9c7d9902eb3ac41801`, toolchain digest in `tools/build_local.py`. This script has been syntax-checked but has not run a target build here. It refuses to enable an automatic installer and labels any candidate `UNVERIFIED_DO_NOT_FLASH.fwsc`. Identity `FM-1_96` / version-derived ID is provisional and must be checked for collisions before testing. Do not flash until target capacity, timing, update and recovery checks pass.
+Requires Python, Git, Docker Desktop. Pin: Foma commit `885100f027356014b42a1d9c7d9902eb3ac41801`, toolchain digest in `tools/build_local.py`. This script has been syntax-checked but has not run a target build here. It refuses to enable an automatic installer and labels any candidate `UNVERIFIED_DO_NOT_FLASH.fwsc`. The release candidate uses fixed identity `FM-1_114514`; verify the Hub's live identity list before submission. Do not flash until target capacity, timing, update and recovery checks pass.
 
 ```powershell
 python -m pip install qrcode
@@ -140,3 +140,6 @@ Hardware waveform panel is darker (`0x18C3`); waveform colors, hardware orange, 
 
 ## Firmware Hub publication preparation
 The [submission checklist](docs/FIRMWARE-HUB.md) records the planned release and physical verification requirements. Use the dedicated Web Manager to prepare a personalized audio bank. Do not assume that a public listing or a hardware-verified release already exists.
+
+## v1.1.4 publication candidate
+Fixed package/app identity FM-1_114514. No changes to playback, codec, display colors or layout from v0.9.2. Back up before switching. This branch is a build/test candidate, not an assertion of real-hardware compatibility.
