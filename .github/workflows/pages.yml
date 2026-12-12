@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -28,31 +29,30 @@ jobs:
       - run: sh tests/run.sh
       - name: Measure codec improvement
         run: node tests/benchmark_codec.js
-      - name: Build reserved-slot hardware target
+      - name: Retrieve the tested v1.1.4 manager template
+        uses: actions/download-artifact@v4
+        with:
+          name: SENPAI-PLAYER-v1.1.4-local-manager
+          run-id: 48961417673
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/tested-manager
+      - name: Check source parity and install tested template
         run: |
           set -euo pipefail
+          git fetch --no-tags origin 67d1b070408e151aea056fd19f270f42d9a10ba7
+          git diff --exit-code 67d1b070408e151aea056fd19f270f42d9a10ba7 HEAD -- src firmware.json tools docs/index.html docs/manager.js docs/i18n.js docs/codec.js docs/lcd.js docs/install.mjs docs/pack.mjs docs/fm1ota.mjs docs/progress.mjs docs/bank_status.mjs tests
+          mkdir -p docs/target/1.1.4
+          cp "$RUNNER_TEMP/tested-manager/target/manifest.json" "$RUNNER_TEMP/tested-manager/target/template.bin" docs/target/
+          cp docs/target/manifest.json docs/target/template.bin docs/target/1.1.4/
           git clone https://github.com/konsumer/foma.git "$RUNNER_TEMP/foma"
-          cd "$RUNNER_TEMP/foma"
-          git checkout --detach 885100f027356014b42a1d9c7d9902eb3ac41801
-          cp "$GITHUB_WORKSPACE"/src/* src/
-          python3 "$GITHUB_WORKSPACE/tools/gen_lcd_font.py" src/lcd_aa_generated.h
-          cp "$GITHUB_WORKSPACE/firmware.json" .
-          python "$GITHUB_WORKSPACE/tools/make_template.py" prepare "$PWD" "$GITHUB_WORKSPACE/docs/target"
-          docker pull --platform linux/amd64 konsumer/foma-toolchain
-          IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' konsumer/foma-toolchain)"
-          echo "Toolchain: $IMAGE"
-          docker run --rm --init --platform linux/amd64 -v "$PWD:/work" -w /work "$IMAGE" python3 tools/build.py
-          python "$GITHUB_WORKSPACE/tools/make_template.py" publish "$PWD" "$GITHUB_WORKSPACE/docs/target"
-      - name: Publish version-matched template paths
-        run: |
-          mkdir -p docs/target/0.9.2
-          cp docs/target/manifest.json docs/target/template.bin docs/target/0.9.2/
+          git -C "$RUNNER_TEMP/foma" checkout --detach 885100f027356014b42a1d9c7d9902eb3ac41801
       - name: Verify browser FWSC builder
         run: |
           mkdir -p "$RUNNER_TEMP/test-bank"
           node tests/make_fixture.js "$RUNNER_TEMP/test-bank"
           node tests/test_pack.mjs "$RUNNER_TEMP/test-bank" docs/target
           python tests/check_fwsc.py "$RUNNER_TEMP/test-bank" docs/target "$RUNNER_TEMP/foma/tools/fm1pkg_make.py"
+          echo 'be424fb5605630a2e5ef426e2309c28b1a12a26866b15a4e53f6751f5c6c025f  '"$RUNNER_TEMP/test-bank/empty.fwsc" | sha256sum -c -
       - name: Verify real-browser manager and local persistence
         run: |
           python -m pip install playwright
@@ -69,3 +69,36 @@ jobs:
           path: docs
       - uses: actions/deploy-pages@v4
         id: deploy
+
+  release:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve exact hardware-tested FWSC
+        uses: actions/download-artifact@v4
+        with:
+          name: SENPAI-PLAYER-v1.1.4-FWSC-candidate
+          run-id: 48961417673
+          github-token: ${{ github.token }}
+          path: release-asset
+      - name: Verify and publish immutable v1.1.4 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release-asset
+          echo 'be424fb5605630a2e5ef426e2309c28b1a12a26866b15a4e53f6751f5c6c025f  SENPAI-PLAYER-v1.1.4.fwsc' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          if gh release view v1.1.4 >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/existing"
+            gh release download v1.1.4 --pattern SENPAI-PLAYER-v1.1.4.fwsc --dir "$RUNNER_TEMP/existing"
+            cmp SENPAI-PLAYER-v1.1.4.fwsc "$RUNNER_TEMP/existing/SENPAI-PLAYER-v1.1.4.fwsc"
+            echo "Existing release asset matches; no overwrite."
+          else
+            gh release create v1.1.4 SENPAI-PLAYER-v1.1.4.fwsc SHA256SUMS.txt --target "$GITHUB_SHA" --title "SENPAI PLAYER v1.1.4" --notes-file ../RELEASE-v1.1.4.md
+          fi

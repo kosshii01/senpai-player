@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.9.2 — development prototype
+# SENPAI PLAYER v1.1.4
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -46,7 +46,7 @@ Bank ceiling 480 KiB (491,520 bytes), 128 tracks; validated at target link time.
 
 Not a perceptual quality guarantee. Lossy downmix/low-pass and compression change fidelity. Tiny is appropriate for long low-fidelity material; ADPCM for brief cleaner sounds. The 12 kHz MDCT mode is heavier than LOTUS 39 and needs timing tests on real hardware.
 
-## FM-1 source and controls (host and target build tested; physical hardware unverified)
+## FM-1 source and controls
 
 - Empty bank: QR to https://kosshii01.github.io/senpai-player/. GLO toggles QR for nonempty bank; HOME exits QR.
 - Music: power-on starts track 1, SELECT/PRESETS/ALGORITHM or OCT ± select while preserving transport. PLAY pause/resume, HOME stop and rewind, REC rewind preserving transport. SEQ cycles once/repeat track/repeat playlist. SEL toggles Music/Soundboard and stops playback.
@@ -56,7 +56,7 @@ Not a perceptual quality guarantee. Lossy downmix/low-pass and compression chang
 
 ### Build candidate locally (not verified)
 
-Requires Python, Git, Docker Desktop. Pin: Foma commit `885100f027356014b42a1d9c7d9902eb3ac41801`, toolchain digest in `tools/build_local.py`. This script has been syntax-checked but has not run a target build here. It refuses to enable an automatic installer and labels any candidate `UNVERIFIED_DO_NOT_FLASH.fwsc`. Identity `FM-1_96` / version-derived ID is provisional and must be checked for collisions before testing. Do not flash until target capacity, timing, update and recovery checks pass.
+Requires Python, Git, Docker Desktop. Pin: Foma commit `885100f027356014b42a1d9c7d9902eb3ac41801`, toolchain digest in `tools/build_local.py`. This script has been syntax-checked but has not run a target build here. It refuses to enable an automatic installer and labels any candidate `UNVERIFIED_DO_NOT_FLASH.fwsc`. The release candidate uses fixed identity `FM-1_114514`; verify the Hub's live identity list before submission. Do not flash until target capacity, timing, update and recovery checks pass.
 
 ```powershell
 python -m pip install qrcode
@@ -77,7 +77,7 @@ The JS encoder and C decoder are compared sample-for-sample at all five quality 
 
 ## Publication
 
-This repository is the separate SENPAI PLAYER project. GitHub Pages serves `/docs` after successful CI build and verification. LOTUS 39 remains unchanged. Do not add user audio to the public repo. Public site and FWSC assembly are tested; physical USB update requires device validation.
+This repository is the separate SENPAI PLAYER project. GitHub Pages serves `/docs` after successful CI build and verification. LOTUS 39 remains unchanged. Do not add user audio to the public repo. Public site and FWSC assembly are tested. The owner verified v1.1.4 on a physical FM-1; see the test record.
 
 ## Credits and license
 
@@ -139,4 +139,7 @@ Music / fixed 16-peak MDCT now attempts lossless re-packing of the exact origina
 Hardware waveform panel is darker (`0x18C3`); waveform colors, hardware orange, typography and geometry are unchanged. Music remembers the last selected track for the same validated bank and boots stopped at the beginning of that track. Flash saves occur only on changed, settled selections or at Music track boundaries, not on seek or every loop; soundboard saves when idle. An interrupted or invalid save falls back to track 01; physical flash behavior and timing require verification. The Web LCD restores its original `#FFA542` orange; new tracks default to Music, and clicking the track row outside controls selects it. Short titles no longer repeat. The README reference image is preserved except for the stray letter; screenshot generation is manual, artifact-only.
 
 ## Firmware Hub publication preparation
-The [submission checklist](docs/FIRMWARE-HUB.md) records the planned release and physical verification requirements. Use the dedicated Web Manager to prepare a personalized audio bank. Do not assume that a public listing or a hardware-verified release already exists.
+The [submission checklist](docs/FIRMWARE-HUB.md) records the planned release and physical verification requirements. Use the dedicated Web Manager to prepare a personalized audio bank. The Hub listing is pending; see the owner-reported physical verification results.
+
+## v1.1.4 release
+Fixed package/app identity FM-1_114514. No changes to playback, codec, display colors or layout from v0.9.2. Back up before switching. Owner-reported physical tests passed: V15 → SENPAI → SLOOP 2.8.5 → SENPAI, populated-bank playback, track retention, empty-bank QR and USB identity, and interrupted USB-update recovery in the Web Manager. See [test record](docs/FIRMWARE-HUB.md). The release contains no music. For personalized audio use the Web Manager. Both supported flash IDs are accepted by the pinned upstream source; physical testing of every hardware revision is not claimed.
