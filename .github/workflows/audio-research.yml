@@ -1,0 +1,32 @@
+name: Real-recording audio research
+on:
+  push:
+    branches: [main]
+    paths: ['docs/codec.js','tests/benchmark_recordings.js','.github/workflows/audio-research.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch pinned public research recordings to temporary workspace
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
+          python3 - <<'PY'
+          import pathlib,os,urllib.request,urllib.parse
+          dst=pathlib.Path(os.environ['RUNNER_TEMP'])/'recordings';dst.mkdir(exist_ok=True)
+          base='https://raw.githubusercontent.com/librosa/data/6bdf74f2f0e5b1d3de450e52fe2a0b53e3d34a77/audio/'
+          names=['Kevin_MacLeod_-_Vibe_Ace','Karissa_Hobbs_-_Lets_Go_Fishin','admiralbob77_-_Choice_-_Drum-bass','Hungarian_Dance_number_5_-_Allegro_in_F_sharp_minor_(string_orchestra)']
+          for name in names:
+              for ext in ['.hq.ogg','.toml']:
+                  url=base+urllib.parse.quote(name+ext)
+                  with urllib.request.urlopen(url,timeout=30) as r: (dst/(name+ext)).write_bytes(r.read())
+              print((dst/(name+'.toml')).read_text())
+          PY
+      - name: Compare actual recordings, exact Music and Opus reference
+        run: node tests/benchmark_recordings.js "$RUNNER_TEMP/recordings"
