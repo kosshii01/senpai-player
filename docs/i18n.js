@@ -50,6 +50,8 @@ const translations={
   "削除": "Delete",
   "ライブラリの＋で収録曲を追加してください。": "Use + in the library to add tracks.",
   "変換済": "Encoded",
+  "表示例（デモ）": "Display example (demo)",
+  "掲載用イメージ。実際の再生時間・曲数ではありません。": "Illustrative display, not actual playback time or track count.",
   "未変換": "Not encoded",
   "試聴": "Preview",
   "名前": "Rename",

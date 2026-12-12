@@ -1,0 +1,30 @@
+# Firmware Hub submission preparation
+
+Status: not submitted, not physically verified for the proposed release.
+
+## Public listing
+- Name: SENPAI PLAYER
+- Maker: kosshii01
+- Category: other
+- Intended release: v1.1.4
+- Intended fixed identity: FM-1_114514 (confirm availability with the Hub before submission).
+- Dedicated installer: https://kosshii01.github.io/senpai-player/
+- License: GPL-3.0; no distributed music, samples or ROMs.
+- Card: docs/card.png, 240×240. It is an illustrative mockup derived from the original firmware framebuffer, not a physical screenshot. The fictional title ISLANDERS.wav and labels 08/10, 3:64, 8:10 are display-only; actual time formatting is unchanged. If the Hub requests a literal screenshot, use a verified capture instead.
+- The original assets/lcd-preview.png is preserved.
+
+## Before publishing the candidate
+Build the exact candidate package from source, verify its SHA-256, package identity, app/loader and bank validation. The public installer must match the final release. Do not claim real-hardware verification based on CI.
+Test the exact release on a real FM-1:
+- Back up projects/settings; keep a known-good firmware and recovery procedure. Installing SENPAI replaces the previous firmware and its embedded audio; other firmware settings may be incompatible or overwritten.
+- Install from official V15; record USB name and reported identity.
+- Install from another custom firmware; record source version and result.
+- Leave SENPAI for another firmware; confirm that it can start the update loader normally.
+- Check populated-bank playback, power-cycle persistence, silent startup, seek, repeat and bank verification.
+- Check interrupted-update recovery only with a known-good recovery path and the exact package; do not claim this test if not performed.
+- Record chip revision, tested package SHA-256 and date; support for both JEDEC IDs exists upstream but the new chip has not been physically verified here.
+
+## Submission
+https://thefirmwarehub.com/submit/
+Use the dedicated installer rather than the Hub's one-click installation: users need to prepare an audio bank; a standalone release package contains no audio and shows the manager QR. Request "Install on its page".
+The owner must submit, confirm the email and supply the actual ownership verification code for fmhub.json. Do not invent the code or test results.

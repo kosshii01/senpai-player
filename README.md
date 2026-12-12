@@ -8,9 +8,9 @@
 
 ## Player display / 実際の表示
 
-![SENPAI PLAYER firmware display — playing and stopped](assets/lcd-preview.png)
+![SENPAI PLAYER display example — playing and stopped](assets/hub-preview.png)
 
-*Preserved v0.7.0 reference image: 240×240 RGB565 framebuffer rendered by compiled firmware with synthetic demonstration data; only the stray repeated title letter has been removed. Left: playing; right: stopped. The reference image is intentionally not regenerated on firmware updates; physical LCD appearance may differ.*
+*Illustrative display mockup based on the preserved firmware framebuffer. The fictional title and time labels are promotional examples, not actual playback data; real playback uses normal mm:ss. No recording is distributed. [Original firmware framebuffer](assets/lcd-preview.png).*
 
 Your sounds. Your rules. An independent audio player for M-VAVE FM-1, derived from the LOTUS 39 codec and transport approach. No bundled music. Not affiliated with M-VAVE.
 
@@ -137,3 +137,6 @@ Music / fixed 16-peak MDCT now attempts lossless re-packing of the exact origina
 
 ## v0.9.2: last track and preserved display reference
 Hardware waveform panel is darker (`0x18C3`); waveform colors, hardware orange, typography and geometry are unchanged. Music remembers the last selected track for the same validated bank and boots stopped at the beginning of that track. Flash saves occur only on changed, settled selections or at Music track boundaries, not on seek or every loop; soundboard saves when idle. An interrupted or invalid save falls back to track 01; physical flash behavior and timing require verification. The Web LCD restores its original `#FFA542` orange; new tracks default to Music, and clicking the track row outside controls selects it. Short titles no longer repeat. The README reference image is preserved except for the stray letter; screenshot generation is manual, artifact-only.
+
+## Firmware Hub publication preparation
+The [submission checklist](docs/FIRMWARE-HUB.md) records the planned release and physical verification requirements. Use the dedicated Web Manager to prepare a personalized audio bank. Do not assume that a public listing or a hardware-verified release already exists.
