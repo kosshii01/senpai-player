@@ -1,5 +1,11 @@
 # SENPAI PLAYER v0.2.0 — development prototype
 
+# [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
+
+[![Open SENPAI Manager](https://img.shields.io/badge/OPEN%20SENPAI%20PLAYER-Web%20Manager-c8e88e?style=for-the-badge)](https://kosshii01.github.io/senpai-player/)
+
+**[今すぐWebマネージャーを開く / Launch the player manager](https://kosshii01.github.io/senpai-player/)** · Chrome / Edge recommended. No installation required for the manager.
+
 Your sounds. Your rules. An independent audio player for M-VAVE FM-1, derived from the LOTUS 39 codec and transport approach. No bundled music. Not affiliated with M-VAVE.
 
 ## Try the manager now
