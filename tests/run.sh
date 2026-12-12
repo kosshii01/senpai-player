@@ -12,6 +12,8 @@ p=Path(sys.argv[1]);b=(p/'fixture.spb').read_bytes();(p/'testbank.h').write_text
 PY
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined tests/host.c -o "$tmp/host"
 "$tmp/host" "$tmp"
+"$tmp/host" "$tmp" legacy
+"$tmp/host" "$tmp" bad-rank
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -Itests -I"$tmp" tests/transport.c -o "$tmp/transport"
 "$tmp/transport"
 cc -Wall -Wextra -Itests -c src/main.c -o "$tmp/main.o"

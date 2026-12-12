@@ -24,29 +24,29 @@ Then open http://127.0.0.1:8000/ in Chrome or Edge. The standalone HTML supplied
 4. Choose Music or Soundboard. Soundboard is single voice, retriggering replaces the current sound. Preview pads show the selected 27-track page.
 5. Export `.spb` when it fits the budget. This is a data bank, NOT a hardware FWSC. Do not rename it to FWSC.
 
-The manager stores one working project (source blobs, order, settings, conversion caches) in IndexedDB. The backup exports original files and settings in a portable `.senpai` JSON file, and can be restored; conversion caches regenerate. Storage quotas and browser-data deletion can remove local projects. No network upload. The browser prototype has no device connection.
+The manager stores one working project (source blobs, order, settings, conversion caches) in IndexedDB. The backup exports original files and settings in a portable `.senpai` JSON file, and can be restored; conversion caches regenerate. Storage quotas and browser-data deletion can remove local projects. No network upload. The browser manager generates a checked FWSC locally and can write it over Web MIDI with explicit confirmation.
 
 ## Formats and capacity
 
-Provisional bank ceiling 480 KiB (491,520 bytes), 128 tracks; target capacity not yet proven. Actual bank overhead = 32 + 96 bytes per track. Duration estimates below exclude metadata and partial frames. No original compressed input is copied as-is.
+Bank ceiling 480 KiB (491,520 bytes), 128 tracks; validated at target link time. Actual bank overhead = 32 + 96 bytes per track. Duration estimates below exclude metadata and partial frames. No original compressed input is copied as-is.
 
 | Quality | Codec | Sample rate | Approximate payload / second | Total time at 480 KiB |
 |---|---|---:|---:|---:|
-| Tiny | sparse MDCT, 6 peaks | 6 kHz | 275 B | 29m 47s |
-| Balanced | sparse MDCT, 10 peaks | 8 kHz | 600 B | 13m 39s |
-| Music | sparse MDCT, 16 peaks | 12 kHz | 1350 B | 6m 04s |
+| Tiny | Compact MDCT, 6 peaks | 6 kHz | 250 B | 32m 46s |
+| Balanced | Compact MDCT, 10 peaks | 8 kHz | 500 B | 16m 23s |
+| Music | Compact MDCT, 16 peaks | 12 kHz | 1150 B | 7m 07s |
 | Clear | IMA ADPCM | 16 kHz | 8250 B | 59s |
 | High | IMA ADPCM | 22.05 kHz | 11370 B | 43s |
 
 Not a perceptual quality guarantee. Lossy downmix/low-pass and compression change fidelity. Tiny is appropriate for long low-fidelity material; ADPCM for brief cleaner sounds. The 12 kHz MDCT mode is heavier than LOTUS 39 and needs timing tests on real hardware.
 
-## FM-1 source and controls (host-tested, target unverified)
+## FM-1 source and controls (host and target build tested; physical hardware unverified)
 
-- Empty bank: QR to proposed URL https://kosshii01.github.io/senpai-player/ (not deployed). GLO toggles QR for nonempty bank; HOME exits QR.
+- Empty bank: QR to https://kosshii01.github.io/senpai-player/. GLO toggles QR for nonempty bank; HOME exits QR.
 - Music: power-on starts track 1, SELECT/PRESETS/ALGORITHM or OCT ± select while preserving transport. PLAY pause/resume, HOME stop and rewind, REC rewind preserving transport. SEQ cycles once/repeat track/repeat playlist. SEL toggles Music/Soundboard and stops playback.
 - Soundboard: 27 keys trigger tracks in the current 27-track page; repeated press restarts, another press cuts previous voice. SELECT or OCT ± selects; no automatic playback when switching mode. MASTER handled by platform.
 - Display: dark theme, waveform overview, track title, elapsed and total time. ASCII device font (non-ASCII title characters are replaced with `?` on hardware; original UTF-8 remains in manager/bank).
-- Device-side persistent settings, native QR/canvas calibration, target timing and direct browser FWSC builder are next milestones. No validated FWSC is included.
+- Device-side persistent settings, native QR/canvas calibration and target timing are next milestones. No validated FWSC is included.
 
 ### Build candidate locally (not verified)
 
@@ -67,11 +67,11 @@ On Linux/macOS with Node and a C compiler:
 sh tests/run.sh
 ```
 
-The JS encoder and C decoder are compared sample-for-sample at all five quality levels; CRC rejection and transport, QR state, silent stop and retrigger are checked. Browser UI was tested with Chromium using injected standalone HTML; normal URL navigation was blocked by the test environment, so IndexedDB reload and production hosting were not verified.
+The JS encoder and C decoder are compared sample-for-sample at all five quality levels; CRC rejection and transport, QR state, silent stop and retrigger are checked. Browser UI, IndexedDB reload, language selection and actual FWSC generation are checked on a real localhost Chromium origin by CI.
 
 ## Publication
 
-This repository is the separate SENPAI PLAYER project. GitHub Pages serves `/docs` once enabled in Settings → Pages → GitHub Actions. LOTUS 39 remains unchanged. Do not add user audio to the public repo. Public-site, FWSC assembly and one-click USB update require further development and target verification.
+This repository is the separate SENPAI PLAYER project. GitHub Pages serves `/docs` after successful CI build and verification. LOTUS 39 remains unchanged. Do not add user audio to the public repo. Public site and FWSC assembly are tested; physical USB update requires device validation.
 
 ## Credits and license
 
@@ -86,3 +86,15 @@ The web installer retains the exact prepared package in memory if an update fail
 ## v0.3.0: Compact MDCT
 
 Tiny, Balanced and Music use sorted combinatorial ranks for spectral indices and a gain/quantizer search that includes the legacy coefficient solution. Fixed frame payloads are 10, 15 and 23 bytes (previously 11, 18 and 27); same sample rates, duration and peak counts. Clear/High IMA ADPCM are unchanged. Legacy banks still decode; cached older conversions are regenerated. The new encoder optimizes squared spectral error, not a perceptual guarantee. See the benchmark and CI. Hardware CPU timing remains unverified.
+
+### Measured v0.3.0 benchmark
+
+Six deterministic synthetic signals per profile (harmonic, sweep, polyphonic, percussion, speech-like and noise). Same resampled PCM compared against the two decoded outputs; SNR is waveform reconstruction accuracy, not a subjective listening score.
+
+| Profile | Payload reduction | Mean SNR gain | Largest measured gain |
+|---|---:|---:|---:|
+| Tiny | 9.09% | +0.392 dB | +1.659 dB |
+| Balanced | 16.67% | +0.821 dB | +3.130 dB |
+| Music | 14.81% | +1.119 dB | +4.124 dB |
+
+All 18 comparisons in this test set improved. Reproduce with `node tests/benchmark_codec.js`. Actual tracks may behave differently. The fixed-point rank decoder adds code/table overhead; target app 564,916 bytes / 581,564 bytes. Physical playback timing still needs validation.
