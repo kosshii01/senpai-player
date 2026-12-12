@@ -21,7 +21,7 @@ with sync_playwright() as p:
  page.reload();page.wait_for_function("document.querySelector('#trackcount').textContent==='1 TRACKS'");assert page.locator('#tracks select').input_value()=='balanced'
  page.locator('#ab button').nth(0).locator('span').click();assert page.locator('#ab button.on').get_attribute('data-ab')=='original'
  page.locator('#install').click();page.wait_for_function("!document.querySelector('#downloadFwsc').disabled",timeout=60000)
- assert page.locator('#installSummary').text_content().startswith('FM-1_963 · 1 tracks');assert page.locator('#writeFirmware').is_disabled()
+ assert page.locator('#installSummary').text_content().startswith('FM-1_964 · 1 tracks');assert page.locator('#writeFirmware').is_disabled()
  with page.expect_download() as d:page.locator('#downloadFwsc').click()
  d.value.save_as('/tmp/senpai-browser-test.fwsc')
  assert pathlib.Path('/tmp/senpai-browser-test.fwsc').stat().st_size>600000

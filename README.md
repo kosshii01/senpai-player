@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.3.0 — development prototype
+# SENPAI PLAYER v0.4.0 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -98,3 +98,7 @@ Six deterministic synthetic signals per profile (harmonic, sweep, polyphonic, pe
 | Music | 14.81% | +1.119 dB | +4.124 dB |
 
 All 18 comparisons in this test set improved. Reproduce with `node tests/benchmark_codec.js`. Actual tracks may behave differently. The fixed-point rank decoder adds code/table overhead; target app 564,916 bytes / 581,564 bytes. Physical playback timing still needs validation.
+
+## v0.4.0: post-link bank loading and transfer verification
+
+The bank lives in a separate translation unit and the runtime reads it through an opaque volatile pointer, preventing compile-time empty-bank specialization. CI patches a compiled native executable and tests empty, populated, 205-second Music, bad CRC and invalid rank banks. The LCD distinguishes a valid empty bank from bank validation failure (E1 header, E2 bounds, E3 CRC, E4 entry/codec, E5 trailing data). USB MIDI bank-status query reports validated track count and payload CRC32; the installer requires them to match the prepared bank before displaying success. Progress counts unique requested flash.bin bytes, not estimated elapsed time or repeated requests; 100% only after reboot and bank status verification. This is transfer coverage, not a direct flash-write meter. Physical hardware validation remains necessary. Identity FM-1_964.

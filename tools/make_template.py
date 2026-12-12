@@ -3,7 +3,7 @@
 import argparse, hashlib, json, struct, pathlib
 CAP=480*1024
 SLOT=0x8DFBC
-PRODUCT='FM-1_963'
+PRODUCT='FM-1_964'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def placeholder():
     p=bytearray((i*73+(i>>8)*31+19)&255 for i in range(CAP))
@@ -21,6 +21,6 @@ def main():
         assert ident==PRODUCT,ident
         v.out.mkdir(parents=True,exist_ok=True)
         (v.out/'template.bin').write_bytes(fw)
-        (v.out/'manifest.json').write_text(json.dumps(dict(version='0.3.0',product=PRODUCT,capacity=CAP,slot=SLOT,offset=b.index(p),app_bytes=len(b),app_sha256=sha(b),placeholder_sha256=sha(p),template_sha256=sha(fw)),indent=2))
+        (v.out/'manifest.json').write_text(json.dumps(dict(version='0.4.0',product=PRODUCT,capacity=CAP,slot=SLOT,offset=b.index(p),app_bytes=len(b),app_sha256=sha(b),placeholder_sha256=sha(p),template_sha256=sha(fw)),indent=2))
         print((v.out/'manifest.json').read_text())
 if __name__=='__main__':main()

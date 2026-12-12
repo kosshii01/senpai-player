@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from Foma tools/fm1pkg_make.py (Leo Kuroshita, Hügelton Instruments).
-const CAP=491520,SLOT=0x8dfbc,FLASH=0x93000,PRODUCT='FM-1_963';
+const CAP=491520,SLOT=0x8dfbc,FLASH=0x93000,PRODUCT='FM-1_964';
 function need(ok,msg){if(!ok)throw Error(msg);}
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 const u16=(b,o)=>view(b).getUint16(o,true),u32=(b,o)=>view(b).getUint32(o,true);
@@ -23,7 +23,7 @@ function wrap(l,raw){let out=raw.slice();for(let i=0;i<20;i++)out.set(l.subarray
 function areaOf(f){let head=f.slice(0x4000,0x4020);sfc(head);let n=u32(head,8);need(u16(head,0)===crc16(head.subarray(2))&&ascii(head.subarray(16,32))==='app_area_head'&&n>=0x120+SLOT&&0x4000+n<=f.length,'Flash area header');let a=f.slice(0x4000,0x4000+n);sfc(a);need(u16(a,2)===crc16(a.subarray(32))&&u16(a,32)===crc16(a.subarray(34,64))&&u32(a,36)===0x120&&u32(a,40)===SLOT&&u16(a,34)===crc16(a.subarray(0x120,0x120+SLOT)),'App CRC/layout');return a;}
 export function validateBank(b,S){const p=S.parse(b);need(b.length<=CAP&&p.tracks.length<=128,'Invalid bank capacity');for(const t of p.tracks){need(t.samples<=3600*22050,'Track duration limit');if(t.codec===1){const stride=1+Math.ceil(13*t.k/8);for(let f=0;f<t.data.length;f+=stride){let bits=0,nb=0,i=f+1;for(let k=0;k<t.k;k++){while(nb<13){bits|=t.data[i++]<<nb;nb+=8;}need((bits&255)<240,'Invalid MDCT coefficient');bits>>>=13;nb-=13;}}}else if(t.codec===3){const stride=S.compactStride(t.k);for(let f=0;f<t.data.length;f+=stride)S.compactFrame(t.data,f,t.k);}else for(let f=0;f<t.data.length;f+=132)need(t.data[f+2]<=88,'Invalid ADPCM index');}return p;}
 export async function assemble(raw,m,b,S){
- const p=validateBank(b,S);need(m.version==='0.3.0'&&m.product===PRODUCT&&m.capacity===CAP&&m.slot===SLOT&&Number.isInteger(m.offset)&&Number.isInteger(m.app_bytes)&&m.offset>=0&&m.app_bytes<=SLOT&&m.offset+CAP<=m.app_bytes,'Invalid template manifest');need(await sha(raw)===m.template_sha256,'Template SHA-256 mismatch');
+ const p=validateBank(b,S);need(m.version==='0.4.0'&&m.product===PRODUCT&&m.capacity===CAP&&m.slot===SLOT&&Number.isInteger(m.offset)&&Number.isInteger(m.app_bytes)&&m.offset>=0&&m.app_bytes<=SLOT&&m.offset+CAP<=m.app_bytes,'Invalid template manifest');need(await sha(raw)===m.template_sha256,'Template SHA-256 mismatch');
  let {l,product,h,entries}=unpack(raw);need(product===PRODUCT,'Wrong firmware identity');let e=entries[0],f=l.subarray(e.off,e.off+e.n),a=areaOf(f),app=a.subarray(0x120,0x120+m.app_bytes);need(await sha(app)===m.app_sha256,'App SHA-256 mismatch');let slot=app.subarray(m.offset,m.offset+CAP);need(await sha(slot)===m.placeholder_sha256,'Bank placeholder mismatch');
  slot.fill(255);slot.set(b);need(await sha(slot.subarray(0,b.length))===await sha(b),'Bank insertion mismatch');
  w16(a,34,crc16(a.subarray(0x120,0x120+SLOT)));w16(a,32,crc16(a.subarray(34,64)));w16(a,2,crc16(a.subarray(32)));w16(a,0,crc16(a.subarray(2,32)));sfc(a);f.set(a,0x4000);
