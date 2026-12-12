@@ -8,6 +8,7 @@ node --check docs/manager.js
 node --check docs/lcd.js
 node tests/benchmark_natural.js
 node tests/benchmark_adaptive.js
+node tests/benchmark_vbr.js
 node tests/test_progress.mjs
 node tests/make_fixture.js "$tmp"
 python3 - "$tmp" <<'PY'
@@ -23,6 +24,8 @@ cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined tests/host.c -o "$tm
 "$tmp/host" "$tmp" aa
 "$tmp/host" "$tmp" bad-scroll
 "$tmp/host" "$tmp" bad-rank
+"$tmp/host" "$tmp" vbr
+"$tmp/host" "$tmp" bad-vbr
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -Itests -I"$tmp" tests/transport.c -o "$tmp/transport"
 "$tmp/transport"
 cc -Wall -Wextra -Itests -I"$tmp" -c src/main.c -o "$tmp/main.o"

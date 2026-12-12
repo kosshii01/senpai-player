@@ -3,9 +3,10 @@ const SENPAI=(()=>{
 const N=240, CAP=480*1024, MAX=128, HEAD=32, ENTRY=96, BITMAP=540;
 const LEGACY={tiny:{label:'Tiny',rate:6000,k:6,codec:1},balanced:{label:'Balanced',rate:8000,k:10,codec:1},music:{label:'Music',rate:12000,k:16,codec:1},clear:{label:'Clear',rate:16000,k:0,codec:2},high:{label:'High',rate:22050,k:0,codec:2}};
 const Q=Object.fromEntries(Object.entries(LEGACY).map(([k,v])=>[k,{...v,codec:v.codec===1?3:2}]));Q.natural={label:'Natural',rate:8000,k:0,codec:4};Q.balanced={label:'Balanced',rate:8000,k:19,codec:5};
-const ENGINE_REV='2026-12-adaptive-1';
+Q.smart={label:'Smart VBR',rate:12000,k:12,codec:6};Q.smartplus={label:'Smart VBR+',rate:12000,k:16,codec:6};
+const ENGINE_REV='2026-12-rice-vbr-1';
 const RATES=[6000,8000,10000,12000,16000,22050];
-function supported(codec,rate,k){return codec===1?Object.values(LEGACY).some(q=>q.codec===1&&q.rate===rate&&q.k===k):RATES.includes(rate)&&((codec===2||codec===4)?k===0:rate<=12000&&(codec===3?[6,10,16].includes(k):codec===5&&[15,19,23].includes(k)));}
+function supported(codec,rate,k){return codec===1?Object.values(LEGACY).some(q=>q.codec===1&&q.rate===rate&&q.k===k):RATES.includes(rate)&&((codec===2||codec===4)?k===0:rate<=12000&&(codec===3?[6,10,16].includes(k):codec===5?[15,19,23].includes(k):codec===6&&[8,10,12,14,16,18,20,24,28].includes(k)));}
 function profile(key){const q=typeof key==='string'?Q[key]:key;if(!q||!supported(q.codec,q.rate,q.k)||q.codec===1)throw Error('Invalid quality');const cutoff=Number(q.cutoff||0),mix=q.mix||'mono',gain=Number(q.gain??0);if(!Number.isFinite(cutoff)||cutoff<0||cutoff>q.rate/2||!['mono','left','right'].includes(mix)||![-6,-3,0,3,6].includes(gain))throw Error('Invalid audio settings');return {codec:q.codec,rate:q.rate,k:q.k,cutoff,mix,gain};}
 const steps=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767],idx=[-1,-1,-1,-1,2,4,6,8];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),trunc=Math.trunc;
@@ -15,7 +16,7 @@ function matrix(){if(M)return M;M=new Float32Array(N*2*N);for(let k=0;k<N;k++)fo
 function groups(k){return k===16?[10,6]:[k];}
 const widths=[0,8,15,22,28,33,38,43,48,53,58];
 function compactStride(k){return Math.ceil((8+5*k+groups(k).reduce((s,g)=>s+widths[g],0))/8);}
-function bytesFor(samples,q){return q.codec===1?(Math.ceil(samples/N)+1)*(1+Math.ceil(13*q.k/8)):q.codec===3?(Math.ceil(samples/N)+1)*compactStride(q.k):q.codec===5?Math.ceil((Math.ceil(samples/N)+1)/8)*(2+8*q.k):Math.ceil(samples/256)*(q.codec===4?68:132);}
+function bytesFor(samples,q){return q.codec===1?(Math.ceil(samples/N)+1)*(1+Math.ceil(13*q.k/8)):q.codec===3?(Math.ceil(samples/N)+1)*compactStride(q.k):q.codec===5?Math.ceil((Math.ceil(samples/N)+1)/8)*(2+8*q.k):q.codec===6?vbrLimit(samples,q.k):Math.ceil(samples/256)*(q.codec===4?68:132);}
 function info(duration,key){const q=profile(key),samples=Math.max(1,Math.round(duration*q.rate));return {...q,samples,bytes:bytesFor(samples,q)}}
 function resample(channels,src,dst,cutoff=0,gain=0){const len=channels[0].length,out=new Int16Array(Math.max(1,Math.round(len*dst/src)));const ratio=src/dst,cut=Math.min(1,dst/src,cutoff?2*cutoff/src/.92:1)*.92,radius=Math.ceil(12/cut);const mono=new Float32Array(len);for(const c of channels)for(let i=0;i<len;i++)mono[i]+=c[i]/channels.length;
 for(let i=0;i<out.length;i++){const t=i*ratio,b=Math.floor(t);let v=0,w=0;for(let j=b-radius+1;j<=b+radius;j++){if(j<0||j>=len)continue;const d=t-j;if(Math.abs(d)>=radius)continue;const s=d===0?cut:Math.sin(Math.PI*cut*d)/(Math.PI*d);const a=s*(.5+.5*Math.cos(Math.PI*d/radius));v+=mono[j]*a;w+=a;}out[i]=clamp(Math.round(32767*v/(w||1)*10**(gain/20)),-32768,32767);}return out;}
@@ -95,6 +96,61 @@ function adaptiveDecode(data,samples,budget){
  return mdctDecode(old,samples,16);
 }
 
+
+// Codec 6: globally allocated, Rice-coded spectral positions. Independent
+// frames with an index every eight frames. Encoder does all optimization.
+// The byte ceiling includes the seek table; actual bytes can be lower.
+function vbrCount(samples){return Math.ceil(samples/N)+1;}
+function vbrLimit(samples,budget){let n=vbrCount(samples);return 3*(Math.ceil(n/8)+1)+n*budget;}
+function riceFrame(g,codes){
+ codes=codes.filter(c=>(c>>8&15)!==0).sort((a,b)=>(a&255)-(b&255));
+ let best=Infinity,shift=1;
+ for(let r=1;r<=4;r++){let bits=0,prev=-1;for(const c of codes){const ix=c&255,gap=ix-prev-1;bits+=(gap>>r)+1+r+5;prev=ix;}if(bits<best){best=bits;shift=r;}}
+ const out=new Uint8Array(2+Math.ceil(best/8));out[0]=g;out[1]=codes.length|((shift-1)<<6);
+ let at=16,prev=-1;function put(n,w){for(let j=0;j<w;j++,at++)if(n&(1<<j))out[at>>3]|=1<<(at&7);}
+ for(const c of codes){let gap=(c&255)-prev-1;at+=gap>>shift;put(1,1);put(gap&((1<<shift)-1),shift);put(c>>8,5);prev=c&255;}return out;
+}
+function riceRead(data,at,end){
+ if(at+2>end)throw Error('Short Rice frame');const gain=data[at],n=data[at+1]&63,r=(data[at+1]>>6)+1,codes=[];if(n>32)throw Error('Invalid Rice count');
+ let bit=(at+2)*8,prev=-1;
+ function get(w){if(bit+w>end*8)throw Error('Short Rice code');let v=0;for(let j=0;j<w;j++,bit++)v|=((data[bit>>3]>>(bit&7))&1)<<j;return v;}
+ for(let j=0;j<n;j++){let q=0;while(!get(1)){if(++q>120)throw Error('Rice gap overflow');}let ix=prev+1+(q<<r)+get(r),c=get(5);if(ix>=N||!(c&15))throw Error('Invalid Rice coefficient');codes.push(ix|c<<8);prev=ix;}
+ while(bit&7)if(get(1))throw Error('Invalid Rice padding');return {gain,codes,next:bit>>3};
+}
+function vbrWalk(data,samples,visit=()=>{}){
+ let count=vbrCount(samples),groups=Math.ceil(count/8),head=3*(groups+1);if(data.length<head+2*count)throw Error('Short VBR index');
+ const off=i=>data[3*i]|data[3*i+1]<<8|data[3*i+2]<<16;let at=head;
+ for(let g=0;g<groups;g++){if(off(g)!==at)throw Error('Invalid VBR offset');const end=off(g+1);if(end<=at||end>data.length)throw Error('Invalid VBR range');
+  for(let i=g*8;i<Math.min(count,g*8+8);i++){let f=riceRead(data,at,end);visit(f,i);at=f.next;}if(at!==end)throw Error('Invalid VBR packet length');}
+ if(at!==data.length)throw Error('Invalid VBR tail');
+}
+function vbrEncode(x,budget,notify=()=>{}){
+ const n=vbrCount(x.length),head=3*(Math.ceil(n/8)+1),cap=n*budget,mat=matrix(),a=new Float64Array(N),win=new Float64Array(2*N),opts=[];
+ for(let f=0;f<n;f++){
+  for(let j=0;j<2*N;j++){let t=f*N-N+j;win[j]=(t>=0&&t<x.length?x[t]:0)*W[j]/32767;}
+  for(let z=0;z<N;z++){let v=0,o=z*2*N;for(let j=0;j<2*N;j++)v+=win[j]*mat[o+j];a[z]=v*2/N;}
+  // Weight broad low/mid energy without over-emphasizing isolated treble.
+  let weights=Array.from({length:N},(_,i)=>1/(1+(i/180)**2)),power=a.reduce((s,v,i)=>s+v*v*weights[i],0);
+  const ids=Array.from({length:N},(_,i)=>i).sort((i,j)=>Math.abs(a[j])*Math.sqrt(weights[j])-Math.abs(a[i])*Math.sqrt(weights[i]));
+  let candidates=[{score:0,data:new Uint8Array(2)}];
+  for(const k of [4,6,8,10,12,16,20,24,28,32]){
+   const ix=ids.slice(0,k);let max=1;for(const i of ix)max=Math.max(max,Math.abs(a[i]));let center=clamp(Math.ceil(Math.log2(max)*16),0,255);
+   let best=-Infinity,gain=0,codes=[];
+   for(let g=Math.max(0,center-12);g<=Math.min(255,center+8);g+=2){let score=0,cs=[];for(const i of ix){let v=Math.abs(a[i]),r=15*Math.sqrt(v/G[g]),lo=clamp(Math.floor(r),0,15),hi=clamp(lo+1,0,15),l=trunc(G[g]*lo*lo/225),h=trunc(G[g]*hi*hi/225),q=Math.abs(v-l)<=Math.abs(v-h)?lo:hi,z=trunc(G[g]*q*q/225);score+=(2*v*z-z*z)*weights[i];cs.push(i|q<<8|(a[i]<0?4096:0));}if(score>best){best=score;gain=g;codes=cs;}}
+   // Partial normalization preserves quieter syllables rather than starving
+   // them in loud songs. Silent frames can consume just two bytes.
+   candidates.push({score:Math.max(0,best)/Math.sqrt(Math.max(100,power)),data:riceFrame(gain,codes)});
+  }
+  candidates.sort((a,b)=>a.data.length-b.data.length||b.score-a.score);let frontier=[],last=-1;for(const c of candidates)if(c.score>last){frontier.push(c);last=c.score;}opts.push(frontier);
+  if(f%100===0)notify(.9*f/n);
+ }
+ function choose(lambda){let bytes=0,items=[];for(const options of opts){let best=options[0],s=best.score-lambda*best.data.length;for(const o of options){let v=o.score-lambda*o.data.length;if(v>s){s=v;best=o;}}bytes+=best.data.length;items.push(best);}return {bytes,items};}
+ let lo=0,hi=1,selected=choose(0);if(selected.bytes>cap){while(choose(hi).bytes>cap)hi*=2;for(let i=0;i<26;i++){let m=(lo+hi)/2;if(choose(m).bytes>cap)lo=m;else hi=m;}selected=choose(hi);}
+ const out=new Uint8Array(head+selected.bytes);let at=head;function index(i){out[3*i]=at;out[3*i+1]=at>>8;out[3*i+2]=at>>16;}
+ for(let i=0;i<n;i++){if(i%8===0)index(i/8);out.set(selected.items[i].data,at);at+=selected.items[i].data.length;}index(Math.ceil(n/8));notify(1);return out;
+}
+function vbrDecode(data,samples){const stride=53,old=new Uint8Array(vbrCount(samples)*stride);vbrWalk(data,samples,(f,i)=>{let at=i*stride;old[at]=f.gain;let bit=8;for(const c of f.codes)bit=writeBits(old,at,bit,c,13);});return mdctDecode(old,samples,32);}
+
 function imaStep(pred,index,n){const s=steps[index];let d=s>>3;if(n&1)d+=s>>2;if(n&2)d+=s>>1;if(n&4)d+=s;return [clamp(pred+(n&8?-d:d),-32768,32767),clamp(index+idx[n&7],0,88)];}
 function adpcmEncode(x,notify=()=>{}){let o=new Uint8Array(Math.ceil(x.length/256)*132),index=0;for(let p=0,b=0;p<x.length;p+=256,b+=132){let pred=x[p];o[b]=pred&255;o[b+1]=(pred>>8)&255;o[b+2]=index;o[b+3]=0;for(let i=1;i<256;i++){let diff=(x[Math.min(p+i,x.length-1)]-pred),n=diff<0?8:0;diff=Math.abs(diff);let s=steps[index];if(diff>=s){n|=4;diff-=s;}if(diff>=s>>1){n|=2;diff-=s>>1;}if(diff>=s>>2)n|=1;[pred,index]=imaStep(pred,index,n);o[b+4+((i-1)>>1)]|=n<<(((i-1)&1)*4);}if(b%13200===0)notify(p/x.length);}return o;}
 function adpcmDecode(data,samples){const out=new Int16Array(samples);for(let p=0,b=0;p<samples;p+=256,b+=132){let pred=(data[b]|data[b+1]<<8)<<16>>16,index=data[b+2];out[p]=pred;for(let i=1;i<256&&p+i<samples;i++){const n=(data[b+4+((i-1)>>1)]>>(((i-1)&1)*4))&15;[pred,index]=imaStep(pred,index,n);out[p+i]=pred;}}return out;}
@@ -137,11 +193,11 @@ function naturalDecode(data,samples){let out=new Int16Array(samples);for(let p=0
 function soften(pcm){let out=new Int16Array(pcm.length),a=pcm[0]||0,b=a;for(let i=0;i<pcm.length;i++){let c=pcm[i];out[i]=Math.floor((a+6*b+c)/8);a=b;b=c;}return out;}
 
 function waveform(x){const a=new Uint8Array(32);for(let k=0;k<32;k++){let max=0;for(let i=Math.floor(k*x.length/32);i<Math.floor((k+1)*x.length/32);i++)max=Math.max(max,Math.abs(x[i]));a[k]=Math.min(255,Math.round(max/128));}return a;}
-function encode(channels,src,key,notify=()=>{}){const q=profile(key);notify(0);if(q.mix!=='mono')channels=[channels[q.mix==='right'?Math.min(1,channels.length-1):0]];const pcm=resample(channels,src,q.rate,q.cutoff,q.gain);const data=q.codec===1?mdctEncode(pcm,q.k,notify):q.codec===3?compactEncode(pcm,q.k,notify):q.codec===5?adaptiveEncode(pcm,q.k,notify):q.codec===4?naturalEncode(pcm,notify):adpcmEncode(pcm,notify);return {data,samples:pcm.length,rate:q.rate,codec:q.codec,k:q.k,wave:waveform(pcm)};}
-function decode(t){return t.codec===1?mdctDecode(t.data,t.samples,t.k):t.codec===3?soften(compactDecode(t.data,t.samples,t.k)):t.codec===5?soften(adaptiveDecode(t.data,t.samples,t.k)):t.codec===4?naturalDecode(t.data,t.samples):adpcmDecode(t.data,t.samples);}
+function encode(channels,src,key,notify=()=>{}){const q=profile(key);notify(0);if(q.mix!=='mono')channels=[channels[q.mix==='right'?Math.min(1,channels.length-1):0]];const pcm=resample(channels,src,q.rate,q.cutoff,q.gain);const data=q.codec===1?mdctEncode(pcm,q.k,notify):q.codec===3?compactEncode(pcm,q.k,notify):q.codec===5?adaptiveEncode(pcm,q.k,notify):q.codec===6?vbrEncode(pcm,q.k,notify):q.codec===4?naturalEncode(pcm,notify):adpcmEncode(pcm,notify);return {data,samples:pcm.length,rate:q.rate,codec:q.codec,k:q.k,wave:waveform(pcm)};}
+function decode(t){return t.codec===1?mdctDecode(t.data,t.samples,t.k):t.codec===3?soften(compactDecode(t.data,t.samples,t.k)):t.codec===5?soften(adaptiveDecode(t.data,t.samples,t.k)):t.codec===6?soften(vbrDecode(t.data,t.samples)):t.codec===4?naturalDecode(t.data,t.samples):adpcmDecode(t.data,t.samples);}
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 function validTitle(b,stride=6){if(b.length<2+stride)return false;let w=b[0]|b[1]<<8;return w>0&&w<=16384&&b.length===2+stride*w;}
 function bank(tracks,mode=0){if(tracks.length>MAX)throw Error('Maximum '+MAX+' tracks');const bitmap=tracks.length&&tracks.every(t=>t.bitmap instanceof Uint8Array)?(tracks.every(t=>validTitle(t.bitmap,12))?3:tracks.every(t=>t.bitmap.length===BITMAP)?1:2):0;if(tracks.some(t=>t.bitmap)&&!bitmap)throw Error('Mixed title bitmap formats');if(bitmap===2&&tracks.some(t=>!validTitle(t.bitmap)))throw Error('Invalid scrolling title');let total=HEAD+ENTRY*tracks.length+tracks.reduce((s,t)=>s+t.data.length+(bitmap?t.bitmap.length:0),0);if(total>CAP)throw Error('Bank exceeds capacity');let out=new Uint8Array(total),d=new DataView(out.buffer);out.set([83,80,66,49]);d.setUint16(4,1,true);d.setUint16(6,tracks.length,true);d.setUint32(8,total,true);out[16]=mode;out[17]=bitmap;let at=HEAD+ENTRY*tracks.length;for(let i=0;i<tracks.length;i++){const t=tracks[i],p=HEAD+i*ENTRY;d.setUint32(p,at,true);d.setUint32(p+4,t.data.length,true);d.setUint32(p+8,t.samples,true);d.setUint16(p+12,t.rate,true);out[p+14]=t.codec;out[p+15]=t.k;const enc=new TextEncoder();let name='';for(const c of (t.title||'Untitled')){if(enc.encode(name+c).length>47)break;name+=c;}out.set(enc.encode(name),p+16);out.set(t.wave,p+64);out.set(t.data,at);at+=t.data.length;if(bitmap){out.set(t.bitmap,at);at+=t.bitmap.length;}}d.setUint32(12,crc32(out.subarray(HEAD)),true);return out;}
-function parse(bytes){if(bytes.length<HEAD)throw Error('Short bank');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=d.getUint16(6,true);if(d.getUint32(0,true)!==0x31425053||d.getUint16(4,true)!==1||n>MAX||d.getUint32(8,true)!==bytes.length||bytes.length>CAP||HEAD+ENTRY*n>bytes.length||bytes[16]>1||bytes[17]>3||crc32(bytes.subarray(HEAD))!==d.getUint32(12,true))throw Error('Invalid bank');const tracks=[];let at=HEAD+ENTRY*n;for(let i=0;i<n;i++){const p=HEAD+i*ENTRY,off=d.getUint32(p,true),size=d.getUint32(p+4,true),samples=d.getUint32(p+8,true),rate=d.getUint16(p+12,true),codec=bytes[p+14],k=bytes[p+15],q={rate,codec,k};if(!supported(codec,rate,k)||!samples||size!==bytesFor(samples,q)||off!==at||size>bytes.length-at)throw Error('Invalid track');let bl=0;if(bytes[17]===1)bl=BITMAP;else if(bytes[17]>=2){if(bytes.length-at-size<2)throw Error('Short scrolling title');const w=d.getUint16(at+size,true);if(!w||w>16384)throw Error('Invalid title width');bl=2+(bytes[17]===3?12:6)*w;}if(bl>bytes.length-at-size)throw Error('Short title bitmap');tracks.push({title:new TextDecoder().decode(bytes.subarray(p+16,p+64)).split('\0')[0],samples,rate,codec,k,wave:bytes.slice(p+64,p+96),data:bytes.slice(at,at+size),bitmap:bl?bytes.slice(at+size,at+size+bl):null});at+=size+bl;}if(at!==bytes.length)throw Error('Invalid trailing data');return {tracks,mode:bytes[16]};}
-return {N,CAP,MAX,HEAD,ENTRY,BITMAP,Q,LEGACY,ENGINE_REV,RATES,profile,supported,adaptivePacket,adaptiveEncode,adaptiveDecode,G,C,W,info,bytesFor,encode,decode,bank,parse,crc32,resample,mdctEncode,mdctDecode,compactEncode,compactDecode,compactFrame,compactStride,adpcmEncode,adpcmDecode,naturalEncode,naturalDecode,soften};})();
+function parse(bytes){if(bytes.length<HEAD)throw Error('Short bank');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=d.getUint16(6,true);if(d.getUint32(0,true)!==0x31425053||d.getUint16(4,true)!==1||n>MAX||d.getUint32(8,true)!==bytes.length||bytes.length>CAP||HEAD+ENTRY*n>bytes.length||bytes[16]>1||bytes[17]>3||crc32(bytes.subarray(HEAD))!==d.getUint32(12,true))throw Error('Invalid bank');const tracks=[];let at=HEAD+ENTRY*n;for(let i=0;i<n;i++){const p=HEAD+i*ENTRY,off=d.getUint32(p,true),size=d.getUint32(p+4,true),samples=d.getUint32(p+8,true),rate=d.getUint16(p+12,true),codec=bytes[p+14],k=bytes[p+15],q={rate,codec,k};if(!supported(codec,rate,k)||!samples||(codec===6?size>bytesFor(samples,q):size!==bytesFor(samples,q))||off!==at||size>bytes.length-at)throw Error('Invalid track');let bl=0;if(bytes[17]===1)bl=BITMAP;else if(bytes[17]>=2){if(bytes.length-at-size<2)throw Error('Short scrolling title');const w=d.getUint16(at+size,true);if(!w||w>16384)throw Error('Invalid title width');bl=2+(bytes[17]===3?12:6)*w;}if(bl>bytes.length-at-size)throw Error('Short title bitmap');tracks.push({title:new TextDecoder().decode(bytes.subarray(p+16,p+64)).split('\0')[0],samples,rate,codec,k,wave:bytes.slice(p+64,p+96),data:bytes.slice(at,at+size),bitmap:bl?bytes.slice(at+size,at+size+bl):null});at+=size+bl;}if(at!==bytes.length)throw Error('Invalid trailing data');for(const t of tracks)if(t.codec===6)vbrWalk(t.data,t.samples);return {tracks,mode:bytes[16]};}
+return {N,CAP,MAX,HEAD,ENTRY,BITMAP,Q,LEGACY,ENGINE_REV,RATES,profile,supported,vbrLimit,vbrWalk,vbrEncode,vbrDecode,adaptivePacket,adaptiveEncode,adaptiveDecode,G,C,W,info,bytesFor,encode,decode,bank,parse,crc32,resample,mdctEncode,mdctDecode,compactEncode,compactDecode,compactFrame,compactStride,adpcmEncode,adpcmDecode,naturalEncode,naturalDecode,soften};})();
 if(typeof module!=='undefined')module.exports=SENPAI;
