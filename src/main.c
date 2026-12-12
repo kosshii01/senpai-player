@@ -19,6 +19,33 @@ static int32_t a,b;
 static uint32_t last_draw,old_track=~0u,old_pos=~0u,old_play=~0u,old_mode=~0u,old_qr=~0u,old_repeat=~0u;
 static uint16_t bg,fg,accent,muted,panel,orange;
 static volatile uint32_t seek_slots[2];
+/* Persist track number only, scoped to the exact validated audio bank.
+ * Foma settings API owns the flash sector. Do not write from audio(). */
+typedef struct {uint32_t magic,crc,count,track;} SavedTrack;
+#define SP_SELECTION_MAGIC 0x31544c53u
+#define SP_SELECTION_DELAY 250u
+static uint32_t saved_track,pending_track,pending_since,save_attempted;
+static volatile uint32_t released_track;
+static uint32_t restore_track(void){
+ SavedTrack s;
+ if(bank.count&&settings_load(&s,sizeof s)==0&&s.magic==SP_SELECTION_MAGIC&&
+    s.crc==sp_u32(bank.bytes+12)&&s.count==bank.count&&s.track<bank.count)return s.track;
+ return 0;
+}
+static void service_selection(uint32_t now){
+ if(!bank.count)return;
+ if(selected!=pending_track){pending_track=selected;pending_since=now;save_attempted=0;}
+ if(selected==saved_track){released_track=selected;return;}
+ /* Music waits at a track boundary until released; soundboard never waits
+  * for flash and is persisted only once playback is idle. */
+ if(shown_play||(mode&&playing_req)||save_attempted)return;
+ if(!playing_req&&now-pending_since<SP_SELECTION_DELAY)return;
+ SavedTrack s={SP_SELECTION_MAGIC,sp_u32(bank.bytes+12),bank.count,selected};
+ save_attempted=1;
+ if(settings_save(&s,sizeof s)==0)saved_track=selected;
+ /* A flash error must not prevent playback or cause continuous erase retries. */
+ released_track=selected;
+}
 typedef struct {uint32_t last;int32_t direction;} SeekAccel;
 static SeekAccel seek_accel;
 /* LOTUS 39 acceleration: normalize elapsed time by accumulated detents.
@@ -40,7 +67,7 @@ static void right(int x,int y,const char*s,uint16_t color,const LCDGlyph*font){l
 static void center(int y,const char*s,uint16_t color,const LCDGlyph*font){label((240-(int)measure(font,s))/2,y,s,color,font);}
 static unsigned marquee(unsigned w,uint32_t ms){if(w<=210)return 0;unsigned cycle=w+36,period=1000+cycle*40,t=ms%period;return t<1000?0:(t-1000)/40;}
 static unsigned title_alpha(const SPTrack*t,unsigned x,unsigned y){if(x>=t->bitmap_width)return 0;if(bank.bitmap==1){if(y>=20)return 0;return (t->bitmap[y*27+x/8]&(1u<<(x%8)))?15:0;}if(bank.bitmap==3)return (t->bitmap[2+x*12+y/2]>>((y&1)*4))&15u;return 5*((t->bitmap[2+x*6+y/4]>>((y&3)*2))&3u);}
-static void bitmap(const SPTrack*t,unsigned off){unsigned w=t->bitmap_width,cycle=w+36;rect(14,143,210,24,bg);for(unsigned y=0;y<24;y++){unsigned x=0;while(x<210){unsigned a=title_alpha(t,(x+off)%cycle,y),start=x++;while(x<210&&title_alpha(t,(x+off)%cycle,y)==a)x++;if(a)rect(14+start,143+y,x-start,1,blend(bg,fg,a));}}}
+static void bitmap(const SPTrack*t,unsigned off){unsigned w=t->bitmap_width,cycle=w+36;rect(14,143,210,24,bg);for(unsigned y=0;y<24;y++){unsigned x=0;while(x<210){unsigned a=title_alpha(t,w<=210?x:(x+off)%cycle,y),start=x++;while(x<210&&title_alpha(t,w<=210?x:(x+off)%cycle,y)==a)x++;if(a)rect(14+start,143+y,x-start,1,blend(bg,fg,a));}}}
 static void request_position(uint32_t t,int start,uint32_t p){if(!bank.count)return;selected=t%bank.count;playing_req=start;seq=(seq+1)&0x00ffffffu;seek_slots[seq&1u]=p;command=(seq<<8)|selected;}
 static void select_track(uint32_t t,int start){seek_accel.direction=0;request_position(t,start,0);}
 static void seek_by(int32_t d){SPTrack info;if(!d||!sp_track(&bank,selected,&info))return;uint32_t cur=ack==command?shown_pos:seek_slots[(command>>8)&1u];int64_t target=(int64_t)cur+(int64_t)d*info.rate;if(target<0)target=0;if(target>=(int64_t)info.samples)target=info.samples-1;request_position(selected,playing_req,(uint32_t)target);}
@@ -68,8 +95,11 @@ static void draw(void){
  if(old_play!=on){old_play=on;rect(14,215,212,21,bg);center(232,on?"PLAYING":"STOPPED",on?accent:orange,lcd_state);led_button(BTN_PLAY,on);}
  if(x.bitmap){unsigned off=bank.bitmap>=2?marquee(x.bitmap_width,millis()-title_epoch):0;if(last_title!=off){bitmap(&x,off);last_title=off;}}
 }
-void setup(void){ready=0;bg=0x0000;fg=0xffff;accent=0x9f20;orange=RGB(255,92,0);muted=0x9d35;panel=0x2125;sp_open(&bank,runtime_bank,senpai_bank_size);mode=mode_req=bank.mode;repeat=repeat_req=0;playing_req=0;show_qr=0;if(bank.count)select_track(0,0);draw();ready=1;}
+void setup(void){ready=0;bg=0x0000;fg=0xffff;accent=0x9f20;orange=RGB(255,92,0);muted=0x9d35;panel=0x18c3;sp_open(&bank,runtime_bank,senpai_bank_size);mode=mode_req=bank.mode;repeat=repeat_req=0;playing_req=0;show_qr=0;seq=0;command=ack=0;seen=~0u;shown_track=shown_pos=shown_play=ended=0;
+ selected=track=phase=pos=playing=0;old_qr=~0u;last_draw=0;
+ saved_track=released_track=pending_track=restore_track();pending_since=millis();save_attempted=0;
+ if(bank.count)select_track(saved_track,0);draw();ready=1;}
 /* Read-only bank status over USB MIDI CC, channel 16. No transport or flash changes. */
 static void bank_status(void){uint8_t s,a,b;for(unsigned i=0;i<16&&midi_read(&s,&a,&b);i++){if(s!=0xbfu||a!=119u)continue;uint32_t crc=bank.error?0:sp_u32(bank.bytes+12);midi_send(0xbf,110,b);midi_send(0xbf,111,bank.error);midi_send(0xbf,112,bank.count&127u);midi_send(0xbf,113,bank.count>>7);for(unsigned j=0;j<5;j++)midi_send(0xbf,114+j,(crc>>(7*j))&127u);midi_send(0xbf,119,b);}}
-void loop(void){if(!ready)return;bank_status();uint32_t now=millis();if(ack==command){selected=shown_track;if(ended)playing_req=0;}if(button_pressed(BTN_GLO)){show_qr^=1;old_qr=~0u;}if(button_pressed(BTN_HOME)){if(show_qr){show_qr=0;old_qr=~0u;}else select_track(selected,0);}if(!bank.count){draw();return;}if(show_qr){draw();return;}if(button_pressed(BTN_SEL)){mode^=1;mode_req=mode;select_track(selected,0);}int32_t d=encoder(ENC_SELECT)+encoder(ENC_PRESETS)+encoder(ENC_ALGORITHM);if(button_pressed(BTN_OCT_UP))d++;if(button_pressed(BTN_OCT_DOWN))d--;if(d)move(d);int32_t seek=encoder(ENC_KNOB1);if(seek&&!mode)seek_by(seek_accelerated(&seek_accel,seek,now));for(int i=0;i<KEY_COUNT;i++)if(key_pressed(i)){uint32_t t=mode?(selected/27u)*27u+(uint32_t)i:(uint32_t)i;if(t<bank.count)select_track(t,mode?1:playing_req);}if(button_pressed(BTN_PLAY)){if(playing_req){playing_req=0;}else if(ended){select_track(selected,1);}else playing_req=1;}if(button_pressed(BTN_REC))select_track(selected,playing_req);if(button_pressed(BTN_SEQ)){repeat=(repeat+1)%3;repeat_req=repeat;}if(now-last_draw>=40){last_draw=now;draw();}}
-void audio(int32_t*out,uint32_t frames){if(!ready||!bank.count)return;uint32_t r=command;if(r!=seen){uint32_t p=seek_slots[(r>>8)&1u];if(r!=command)return;seen=r;begin_at(r&255u,p);ack=r;}playing=playing_req;if(ended&&playing){playing=0;}for(uint32_t i=0;i<frames&&playing;i++){int32_t x=a+(b-a)*(int32_t)(phase*256u/SAMPLE_RATE)/256;out[2*i]+=x/2;out[2*i+1]+=x/2;phase+=dec.t.rate;if(phase>=SAMPLE_RATE){phase-=SAMPLE_RATE;pos++;a=b;if(pos+1<dec.t.samples)b=sp_next(&dec);else b=a;if(pos>=dec.t.samples){if(!mode_req&&repeat_req){begin(repeat_req==1?track:(track+1)%bank.count);}else{playing=0;ended=1;}}}}shown_track=track;shown_pos=pos;shown_play=playing;}
+void loop(void){if(!ready)return;bank_status();uint32_t now=millis();if(ack==command){selected=shown_track;if(ended)playing_req=0;}if(button_pressed(BTN_GLO)){show_qr^=1;old_qr=~0u;}if(button_pressed(BTN_HOME)){if(show_qr){show_qr=0;old_qr=~0u;}else select_track(selected,0);}if(!bank.count){draw();return;}if(show_qr){service_selection(now);draw();return;}if(button_pressed(BTN_SEL)){mode^=1;mode_req=mode;select_track(selected,0);}int32_t d=encoder(ENC_SELECT)+encoder(ENC_PRESETS)+encoder(ENC_ALGORITHM);if(button_pressed(BTN_OCT_UP))d++;if(button_pressed(BTN_OCT_DOWN))d--;if(d)move(d);int32_t seek=encoder(ENC_KNOB1);if(seek&&!mode)seek_by(seek_accelerated(&seek_accel,seek,now));for(int i=0;i<KEY_COUNT;i++)if(key_pressed(i)){uint32_t t=mode?(selected/27u)*27u+(uint32_t)i:(uint32_t)i;if(t<bank.count)select_track(t,mode?1:playing_req);}if(button_pressed(BTN_PLAY)){if(playing_req){playing_req=0;}else if(ended){select_track(selected,1);}else playing_req=1;}if(button_pressed(BTN_REC))select_track(selected,playing_req);if(button_pressed(BTN_SEQ)){repeat=(repeat+1)%3;repeat_req=repeat;}service_selection(now);if(now-last_draw>=40){last_draw=now;draw();}}
+void audio(int32_t*out,uint32_t frames){if(!ready||!bank.count)return;uint32_t r=command;if(r!=seen){uint32_t p=seek_slots[(r>>8)&1u];if(r!=command)return;seen=r;begin_at(r&255u,p);ack=r;}playing=playing_req;if((ended&&playing)||(!mode_req&&track!=released_track)){playing=0;}for(uint32_t i=0;i<frames&&playing;i++){int32_t x=a+(b-a)*(int32_t)(phase*256u/SAMPLE_RATE)/256;out[2*i]+=x/2;out[2*i+1]+=x/2;phase+=dec.t.rate;if(phase>=SAMPLE_RATE){phase-=SAMPLE_RATE;pos++;a=b;if(pos+1<dec.t.samples)b=sp_next(&dec);else b=a;if(pos>=dec.t.samples){if(!mode_req&&repeat_req){begin(repeat_req==1?track:(track+1)%bank.count);if(track!=released_track)playing=0;}else{playing=0;ended=1;}}}}shown_track=track;shown_pos=pos;shown_play=playing;}

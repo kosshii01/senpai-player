@@ -21,6 +21,6 @@ def main():
         assert ident==PRODUCT,ident
         v.out.mkdir(parents=True,exist_ok=True)
         (v.out/'template.bin').write_bytes(fw)
-        (v.out/'manifest.json').write_text(json.dumps(dict(version='0.9.1',product=PRODUCT,capacity=CAP,slot=SLOT,offset=b.index(p),app_bytes=len(b),app_sha256=sha(b),placeholder_sha256=sha(p),template_sha256=sha(fw)),indent=2))
+        (v.out/'manifest.json').write_text(json.dumps(dict(version='0.9.2',product=PRODUCT,capacity=CAP,slot=SLOT,offset=b.index(p),app_bytes=len(b),app_sha256=sha(b),placeholder_sha256=sha(p),template_sha256=sha(fw)),indent=2))
         print((v.out/'manifest.json').read_text())
 if __name__=='__main__':main()

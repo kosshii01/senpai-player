@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.9.1 — development prototype
+# SENPAI PLAYER v0.9.2 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -10,7 +10,7 @@
 
 ![SENPAI PLAYER firmware display — playing and stopped](assets/lcd-preview.png)
 
-*Actual 240×240 RGB565 framebuffer rendered by the compiled firmware in the host test, using synthetic demonstration data. Left: playing; right: stopped. Physical LCD appearance may differ.*
+*Preserved v0.7.0 reference image: 240×240 RGB565 framebuffer rendered by compiled firmware with synthetic demonstration data; only the stray repeated title letter has been removed. Left: playing; right: stopped. The reference image is intentionally not regenerated on firmware updates; physical LCD appearance may differ.*
 
 Your sounds. Your rules. An independent audio player for M-VAVE FM-1, derived from the LOTUS 39 codec and transport approach. No bundled music. Not affiliated with M-VAVE.
 
@@ -134,3 +134,6 @@ Codec 6 uses variable-length Rice-coded spectral position gaps, up to 32 nonzero
 The VBR encoder also considers a packet-local dictionary of repeated spectral positions; it is used only when estimated savings exceed its metadata cost. Earlier Rice VBR packets remain decodable. This shares frequency positions, not audio samples or copyrighted source files.
 
 Music / fixed 16-peak MDCT now attempts lossless re-packing of the exact original quantized spectral data using Rice coding and packet dictionaries. The browser keeps the old format if re-packing would not save bytes. This guarantees no additional reconstruction loss relative to the original Music encoder, but the savings depend on the source. `node tests/benchmark_vbr.js` checks bit-exact output for six synthetic signals.
+
+## v0.9.2: last track and preserved display reference
+Hardware waveform panel is darker (`0x18C3`); waveform colors, hardware orange, typography and geometry are unchanged. Music remembers the last selected track for the same validated bank and boots stopped at the beginning of that track. Flash saves occur only on changed, settled selections or at Music track boundaries, not on seek or every loop; soundboard saves when idle. An interrupted or invalid save falls back to track 01; physical flash behavior and timing require verification. The Web LCD restores its original `#FFA542` orange; new tracks default to Music, and clicking the track row outside controls selects it. Short titles no longer repeat. The README reference image is preserved except for the stray letter; screenshot generation is manual, artifact-only.

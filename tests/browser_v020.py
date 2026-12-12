@@ -14,6 +14,18 @@ with sync_playwright() as p:
  page.locator('#language').select_option('en')
  page.locator('#files').set_input_files('/tmp/'+longname);page.wait_for_function("document.querySelector('#libcount').textContent==='1 FILES'")
  page.locator('#library .item').get_by_role('button',name='＋').click()
+ assert page.locator('#tracks select').input_value()=='music'
+ import shutil
+ shutil.copyfile('/tmp/'+longname,'/tmp/Second demo.wav')
+ page.locator('#files').set_input_files('/tmp/Second demo.wav');page.wait_for_function("document.querySelector('#libcount').textContent==='2 FILES'")
+ page.locator('#library .item').nth(1).get_by_role('button',name='＋').click()
+ assert page.locator('#tracks .trackrow').nth(1).evaluate("(e)=>e.classList.contains('selected')")
+ page.locator('#tracks .trackrow').nth(0).locator('.drag').click()
+ assert page.locator('#tracks .trackrow').nth(0).evaluate("(e)=>e.classList.contains('selected')")
+ page.locator('#tracks .trackrow').nth(1).locator('select').select_option('natural')
+ assert page.locator('#tracks .trackrow').nth(0).evaluate("(e)=>e.classList.contains('selected')")
+ page.locator('#tracks .trackrow').nth(1).get_by_role('button',name='Remove').click()
+ assert page.locator('#tracks select').input_value()=='music'
  for selector in ['#library .name','#tracks .name']:
   el=page.locator(selector).first;assert el.text_content().endswith(longname);assert el.evaluate('(e)=>e.scrollWidth>e.clientWidth');assert el.evaluate('(e)=>{e.scrollLeft=e.scrollWidth;return e.scrollLeft>0}')
  page.locator('#tracks select').select_option('natural')
