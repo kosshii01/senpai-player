@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.8.0 — development prototype
+# SENPAI PLAYER v0.9.0 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -126,3 +126,7 @@ KNOB1 seeks in Music mode (one second per encoder step), preserving play/pause s
 ## v0.8.0: adaptive audio and encoder migration
 
 Balanced now allocates 6/10/16 coefficients per frame using exact fixed-budget dynamic programming across eight frames. It reserves 154 bytes per packet (about 642 B/s at 8 kHz, versus 500 B/s previously). The advanced track dialog selects adaptive or fixed MDCT, 2-bit predictive or 4-bit IMA, rate, allocation, optional low-pass cutoff, mono/left/right and input gain. Audio is encoded from the original source. Encoder-revision and full settings are part of the cache key; previously converted selected tracks are automatically re-encoded after an engine upgrade. Versioned template URLs and script cache keys guard deployment mismatch; CRC and SHA checks remain mandatory. No LCD layout change. Physical audio quality and realtime load require testing. FM-1_968.
+
+## v0.9.0: Smart VBR and instant A/B tuning
+
+Codec 6 uses variable-length Rice-coded spectral position gaps, up to 32 nonzero coefficients per frame, globally optimized allocation across a whole track, and 24-bit seek offsets every eight frames. Smart VBR and Smart VBR+ use 12 kHz with 12 and 16 bytes/frame ceilings plus seek metadata respectively. Actual size is shown after encoding. This is not a guarantee of equal perceptual quality to Music on all material. Settings dialog previews the exact encoded audio before applying, retains playback position when changing settings, and reuses the preview conversion on Apply. KNOB1 uses LOTUS 39-style detent-normalized acceleration. Orange hardware palette is saturated (RGB 255,92,0). No change to the 480 KiB audio reservation. All new/old banks are validated before flashing. FM-1_969; physical timing and listening require testing.
