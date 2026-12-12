@@ -8,3 +8,5 @@ __pycache__/
 *.m4a
 *.flac
 build/
+
+/src/lcd_aa_generated.h

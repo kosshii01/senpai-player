@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.5.0 — development prototype
+# SENPAI PLAYER v0.6.0 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -108,3 +108,7 @@ The bank lives in a separate translation unit and the runtime reads it through a
 The Web LCD and device share a 240×240 pixel layout, black background and high-contrast RGB565 lime palette, bitmap ASCII labels and per-track 216×20 monochrome Unicode title bitmap (540 bytes, counted in bank capacity). Long titles are visually ellipsized on the LCD, full names remain scrollable in the manager. Playback waveform colors change with position; elapsed, duration, count and state share the same layout. New banks include the optional bitmap flag; existing SPB1 banks remain readable. Actual physical panel black level and color cannot be guaranteed from a photograph. Natural (8 kHz, 2-bit predictive waveform coding, 2,125 B/s) is an alternative to sparse MDCT for reducing tonal artifacts, with narrower bandwidth and possible quantization noise; existing Compact MDCT now uses a gentle 3-tap smoothing filter in both preview and device. The user should A/B the two on their actual audio. No source duration is changed. Hardware listening and timing are still unverified. FM-1_965.
 
 Natural v0.5.0 also chooses among four predictor coefficients independently per block, keeping the same 68-byte block size; mode 0 decodes the previous first-order format. Benchmarks report both first-order and adaptive predictor SNR without promising universally higher subjective quality.
+
+## v0.6.0: restore original LCD design
+
+The original v0.4.0 Canvas typography, colors and layout are restored on the Web. Hardware preserves the improved black/lime palette, uses antialiased proportional labels, matches the original waveform panel and progress coordinates, and shows the gray track count and mode/rate below the title. A long Unicode title is stored as a variable-width 2-bit alpha bitmap (2 + 6 × width bytes, counted in capacity), scrolls automatically at 25 px/s after a one-second dwell, with a 36px gap and repeats even when stopped. Short titles stay fixed. Legacy 540-byte title bitmaps remain readable. The player starts stopped in both modes; PLAY starts music, and soundboard keys still trigger immediately. Static hardware font is generated with Pillow + DejaVu Sans (install both for local builds), no font binaries distributed. Physical LCD color/typography cannot be pixel-identical to an arbitrary browser/monitor. No codec change in this version. FM-1_966.
