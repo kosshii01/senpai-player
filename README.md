@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.1.0 — development prototype
+# SENPAI PLAYER v0.2.0 — development prototype
 
 Your sounds. Your rules. An independent audio player for M-VAVE FM-1, derived from the LOTUS 39 codec and transport approach. No bundled music. Not affiliated with M-VAVE.
 
@@ -70,3 +70,7 @@ This repository is the separate SENPAI PLAYER project. GitHub Pages serves `/doc
 ## Credits and license
 
 GPL-3.0-only. Derived from the LOTUS 39 project (https://github.com/kosshii01/lotus39), using the Foma API (https://github.com/konsumer/foma). Foma and any upstream dependencies have their own notices. The user's audio is not licensed by this code license. No reference LOTUS recordings are distributed here.
+
+## v0.2.0 browser installation
+
+[Open SENPAI Manager](https://kosshii01.github.io/senpai-player/). Japanese/English follows browser language, with persisted manual selection. Select tracks and quality, click Install on FM-1 to auto-convert and assemble a local FWSC, check the USB device and explicitly confirm writing. Download is optional. The fixed 480 KiB bank is reserved at target link time; CI validates the assembled package with JavaScript and upstream Python. No user audio is uploaded. Empty installations show QR. Hardware timing and actual USB update remain experimental until physical testing. The firmware rewrites the application, not an independent audio-only partition. Recovery requires an exact matching package or verified official firmware. Browser Web MIDI SysEx support required (desktop Chrome/Edge recommended).
