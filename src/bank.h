@@ -58,20 +58,28 @@ static int sp_adaptive_valid(const uint8_t*p,unsigned budget){
 static uint32_t sp_u24(const uint8_t*p){return sp_u16(p)|(uint32_t)p[2]<<16;}
 static unsigned sp_vbr_count(uint32_t samples){return (samples+SP_N-1)/SP_N+1;}
 /* All reads bounded by the current packet end. No entropy-state history. */
-static int sp_rice(const uint8_t*p,unsigned len,uint16_t*codes,unsigned*k){
- if(len<2)return -1;unsigned n=p[1]&63u,r=(p[1]>>6)+1,bit=16;int prev=-1;if(n>32)return -1;
- for(unsigned j=0;j<n;j++){unsigned q=0;while(1){if(bit>=len*8)return -1;if((p[bit/8]>>(bit%8))&1u){bit++;break;}bit++;if(++q>120)return -1;}if(bit+r+5>len*8)return -1;unsigned gap=(q<<r)|(unsigned)sp_bits(p,bit,r);bit+=r;unsigned c=(unsigned)sp_bits(p,bit,5);bit+=5;prev+=1+(int)gap;if(prev>=240||!(c&15))return -1;codes[j]=(uint16_t)((unsigned)prev|c<<8);}
+static int sp_rice(const uint8_t*p,unsigned len,uint16_t*codes,unsigned*k,const uint8_t*dict,unsigned dn){
+ if(len<2)return -1;unsigned n=p[1]&63u,r=(p[1]>>6)+1,bit=16,j=0;int prev=-1;
+ if(n>32){n&=31;if(!dn||bit+dn>len*8)return -1;unsigned mask=(unsigned)sp_bits(p,bit,dn);bit+=dn;
+  for(unsigned i=0;i<dn;i++)if(mask&(1u<<i)){if(j>=n||bit+5>len*8)return -1;unsigned c=(unsigned)sp_bits(p,bit,5);bit+=5;if(!(c&15))return -1;codes[j++]=(uint16_t)(dict[i]|c<<8);}}
+ for(;j<n;j++){unsigned q=0;while(1){if(bit>=len*8)return -1;if((p[bit/8]>>(bit%8))&1u){bit++;break;}bit++;if(++q>120)return -1;}if(bit+r+5>len*8)return -1;unsigned gap=(q<<r)|(unsigned)sp_bits(p,bit,r);bit+=r;unsigned c=(unsigned)sp_bits(p,bit,5);bit+=5;prev+=1+(int)gap;if(prev>=240||!(c&15))return -1;for(unsigned i=0;i<j;i++)if((codes[i]&255u)==(unsigned)prev)return -1;codes[j]=(uint16_t)((unsigned)prev|c<<8);}
  while(bit&7u){if(sp_bits(p,bit++,1))return -1;}*k=n;return (int)(bit/8);
 }
+static int sp_vbr_group(const SPTrack*t,unsigned g,unsigned*at,unsigned*end,const uint8_t**dict,unsigned*dn){
+ unsigned raw=sp_u24(t->data+g*3);*at=raw&0x7fffffu;*end=sp_u24(t->data+(g+1)*3)&0x7fffffu;*dn=0;*dict=0;
+ if(*end>t->size||*at>=*end)return 0;
+ if(raw&0x800000u){*dn=t->data[(*at)++];if(!*dn||*dn>16||*dn>*end-*at)return 0;*dict=t->data+*at;for(unsigned i=0;i<*dn;i++)if((*dict)[i]>=240||(i&&(*dict)[i]<=(*dict)[i-1]))return 0;*at+=*dn;}return 1;
+}
 static int sp_vbr_frame(const SPTrack*t,unsigned f,uint16_t*codes,unsigned*k,const uint8_t**frame){
- unsigned n=sp_vbr_count(t->samples),groups=(n+7)/8,head=3*(groups+1),g=f/8;if(f>=n||t->size<head)return 0;
- unsigned at=sp_u24(t->data+g*3),end=sp_u24(t->data+(g+1)*3);if(at<head||end>t->size||at>=end)return 0;
- for(unsigned j=0;j<=f%8;j++){if(at>=end)return 0;*frame=t->data+at;int len=sp_rice(*frame,end-at,codes,k);if(len<0)return 0;at+=(unsigned)len;}return 1;
+ unsigned n=sp_vbr_count(t->samples),groups=(n+7)/8,head=3*(groups+1),g=f/8,at,end,dn;const uint8_t*dict;
+ if(f>=n||t->size<head||(sp_u24(t->data+g*3)&0x7fffffu)<head||!sp_vbr_group(t,g,&at,&end,&dict,&dn))return 0;
+ for(unsigned j=0;j<=f%8;j++){if(at>=end)return 0;*frame=t->data+at;int len=sp_rice(*frame,end-at,codes,k,dict,dn);if(len<0)return 0;at+=(unsigned)len;}return 1;
 }
 static int sp_vbr_valid(const SPTrack*t){
  unsigned n=sp_vbr_count(t->samples),groups=(n+7)/8,head=3*(groups+1),at=head;
  if(t->size<head||t->size>head+n*t->k)return 0;uint16_t codes[32];unsigned k;
- for(unsigned g=0;g<groups;g++){unsigned end=sp_u24(t->data+(g+1)*3);if(sp_u24(t->data+g*3)!=at||end<=at||end>t->size)return 0;for(unsigned f=g*8;f<n&&f<g*8+8;f++){if(at>=end)return 0;int len=sp_rice(t->data+at,end-at,codes,&k);if(len<0)return 0;at+=(unsigned)len;}if(at!=end)return 0;}return at==t->size;
+ for(unsigned g=0;g<groups;g++){unsigned end,start,dn;const uint8_t*dict;if((sp_u24(t->data+g*3)&0x7fffffu)!=at||!sp_vbr_group(t,g,&start,&end,&dict,&dn))return 0;at=start;
+ for(unsigned f=g*8;f<n&&f<g*8+8;f++){if(at>=end)return 0;int len=sp_rice(t->data+at,end-at,codes,&k,dict,dn);if(len<0)return 0;at+=(unsigned)len;}if(at!=end)return 0;}return at==t->size&&sp_u24(t->data+groups*3)==at;
 }
 static __attribute__((noinline)) int sp_open(SPBank*b,const uint8_t*p,uint32_t available){b->count=0;b->bytes=p;b->size=0;b->mode=0;b->bitmap=0;b->error=1;if(available<SP_HEAD||sp_u32(p)!=0x31425053u||sp_u16(p+4)!=1u)return 0;uint32_t n=sp_u16(p+6),size=sp_u32(p+8);b->error=2;if(n>SP_MAX||size>available||size>SP_CAP||size<SP_HEAD+n*SP_ENTRY||p[16]>1||p[17]>3)return 0;b->error=3;if(sp_crc(p+SP_HEAD,size-SP_HEAD)!=sp_u32(p+12))return 0;b->error=4;b->count=n;b->size=size;b->mode=p[16];b->bitmap=p[17];uint32_t at=SP_HEAD+n*SP_ENTRY;for(uint32_t i=0;i<n;i++){SPTrack t;if(!sp_track(b,i,&t)||t.data!=p+at||!t.samples||t.samples>3600u*22050u||!t.size)goto bad;uint32_t expected=0;if(t.codec==1&&((t.rate==6000&&t.k==6)||(t.rate==8000&&t.k==10)||(t.rate==12000&&t.k==16))){expected=((t.samples+SP_N-1)/SP_N+1)*(1+(13*t.k+7)/8);if(expected!=t.size)goto bad;/* Validate coefficient index before any decode. */for(uint32_t f=0;f<t.size;f+=1+(13*t.k+7)/8){uint32_t bits=0,nb=0,byte=f+1;for(uint32_t j=0;j<t.k;j++){while(nb<13){bits|=(uint32_t)t.data[byte++]<<nb;nb+=8;}if((bits&255)>=SP_N)goto bad;bits>>=13;nb-=13;}}}else if(t.codec==3&&sp_rate(t.rate)&&t.rate<=12000&&(t.k==6||t.k==10||t.k==16)){unsigned stride=sp_compact_stride(t.k);expected=((t.samples+SP_N-1)/SP_N+1)*stride;if(expected!=t.size)goto bad;uint16_t codes[16];for(uint32_t f=0;f<t.size;f+=stride)if(!sp_compact_frame(t.data+f,t.k,codes))goto bad;}else if(t.codec==5&&sp_rate(t.rate)&&t.rate<=12000&&(t.k==15||t.k==19||t.k==23)){unsigned stride=2+8*t.k;expected=((((t.samples+SP_N-1)/SP_N+1)+7)/8)*stride;if(expected!=t.size)goto bad;for(uint32_t f=0;f<t.size;f+=stride)if(!sp_adaptive_valid(t.data+f,t.k))goto bad;}else if(t.codec==6&&sp_rate(t.rate)&&t.rate<=12000&&t.k>=8&&t.k<=28&&!(t.k&1u)&&t.k!=22&&t.k!=26){if(!sp_vbr_valid(&t))goto bad;}else if(t.codec==4&&sp_rate(t.rate)&&t.k==0){expected=((t.samples+255)/256)*68;if(expected!=t.size)goto bad;for(uint32_t f=0;f<t.size;f+=68)if(t.data[f+2]>88||t.data[f+3]>3)goto bad;}else if(t.codec==2&&t.k==0&&sp_rate(t.rate)){expected=((t.samples+255)/256)*132;if(expected!=t.size)goto bad;for(uint32_t f=0;f<t.size;f+=132)if(t.data[f+2]>88)goto bad;}else goto bad;if(at+t.size>size)goto bad;at+=t.size+t.bitmap_size;}if(at!=size){b->error=5;goto bad;}b->error=0;return 1;bad:b->count=0;b->size=0;return 0;}
 typedef struct {SPTrack t;uint32_t cursor,frame;int32_t tail[SP_N],smooth_a,smooth_b;int16_t hop[256];} SPDecoder;

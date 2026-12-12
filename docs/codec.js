@@ -4,7 +4,7 @@ const N=240, CAP=480*1024, MAX=128, HEAD=32, ENTRY=96, BITMAP=540;
 const LEGACY={tiny:{label:'Tiny',rate:6000,k:6,codec:1},balanced:{label:'Balanced',rate:8000,k:10,codec:1},music:{label:'Music',rate:12000,k:16,codec:1},clear:{label:'Clear',rate:16000,k:0,codec:2},high:{label:'High',rate:22050,k:0,codec:2}};
 const Q=Object.fromEntries(Object.entries(LEGACY).map(([k,v])=>[k,{...v,codec:v.codec===1?3:2}]));Q.natural={label:'Natural',rate:8000,k:0,codec:4};Q.balanced={label:'Balanced',rate:8000,k:19,codec:5};
 Q.smart={label:'Smart VBR',rate:12000,k:12,codec:6};Q.smartplus={label:'Smart VBR+',rate:12000,k:16,codec:6};
-const ENGINE_REV='2026-12-rice-vbr-1';
+const ENGINE_REV='2026-12-rice-vbr-2';
 const RATES=[6000,8000,10000,12000,16000,22050];
 function supported(codec,rate,k){return codec===1?Object.values(LEGACY).some(q=>q.codec===1&&q.rate===rate&&q.k===k):RATES.includes(rate)&&((codec===2||codec===4)?k===0:rate<=12000&&(codec===3?[6,10,16].includes(k):codec===5?[15,19,23].includes(k):codec===6&&[8,10,12,14,16,18,20,24,28].includes(k)));}
 function profile(key){const q=typeof key==='string'?Q[key]:key;if(!q||!supported(q.codec,q.rate,q.k)||q.codec===1)throw Error('Invalid quality');const cutoff=Number(q.cutoff||0),mix=q.mix||'mono',gain=Number(q.gain??0);if(!Number.isFinite(cutoff)||cutoff<0||cutoff>q.rate/2||!['mono','left','right'].includes(mix)||![-6,-3,0,3,6].includes(gain))throw Error('Invalid audio settings');return {codec:q.codec,rate:q.rate,k:q.k,cutoff,mix,gain};}
@@ -102,52 +102,68 @@ function adaptiveDecode(data,samples,budget){
 // The byte ceiling includes the seek table; actual bytes can be lower.
 function vbrCount(samples){return Math.ceil(samples/N)+1;}
 function vbrLimit(samples,budget){let n=vbrCount(samples);return 3*(Math.ceil(n/8)+1)+n*budget;}
-function riceFrame(g,codes){
+function riceFrame(g,codes,dict=[]){
  codes=codes.filter(c=>(c>>8&15)!==0).sort((a,b)=>(a&255)-(b&255));
- let best=Infinity,shift=1;
- for(let r=1;r<=4;r++){let bits=0,prev=-1;for(const c of codes){const ix=c&255,gap=ix-prev-1;bits+=(gap>>r)+1+r+5;prev=ix;}if(bits<best){best=bits;shift=r;}}
- const out=new Uint8Array(2+Math.ceil(best/8));out[0]=g;out[1]=codes.length|((shift-1)<<6);
- let at=16,prev=-1;function put(n,w){for(let j=0;j<w;j++,at++)if(n&(1<<j))out[at>>3]|=1<<(at&7);}
- for(const c of codes){let gap=(c&255)-prev-1;at+=gap>>shift;put(1,1);put(gap&((1<<shift)-1),shift);put(c>>8,5);prev=c&255;}return out;
+ function build(shared){
+  const reused=shared?dict.map(ix=>codes.find(c=>(c&255)===ix)):[],others=shared?codes.filter(c=>!dict.includes(c&255)):codes;
+  let best=Infinity,shift=1;for(let r=1;r<=4;r++){let bits=shared?dict.length+5*reused.filter(c=>c!==undefined).length:0,prev=-1;for(const c of others){const ix=c&255,gap=ix-prev-1;bits+=(gap>>r)+1+r+5;prev=ix;}if(bits<best){best=bits;shift=r;}}
+  const out=new Uint8Array(2+Math.ceil(best/8));out[0]=g;out[1]=codes.length|(shared?32:0)|((shift-1)<<6);
+  let at=16,prev=-1;function put(n,w){for(let j=0;j<w;j++,at++)if(n&(1<<j))out[at>>3]|=1<<(at&7);}
+  if(shared){for(const c of reused)put(c===undefined?0:1,1);for(const c of reused)if(c!==undefined)put(c>>8,5);}
+  for(const c of others){let gap=(c&255)-prev-1;at+=gap>>shift;put(1,1);put(gap&((1<<shift)-1),shift);put(c>>8,5);prev=c&255;}return out;
+ }
+ const a=build(false);if(!dict.length||!codes.length||codes.length>31)return a;const b=build(true);return b.length<a.length?b:a;
 }
-function riceRead(data,at,end){
- if(at+2>end)throw Error('Short Rice frame');const gain=data[at],n=data[at+1]&63,r=(data[at+1]>>6)+1,codes=[];if(n>32)throw Error('Invalid Rice count');
+function riceRead(data,at,end,dict=[]){
+ if(at+2>end)throw Error('Short Rice frame');const gain=data[at],raw=data[at+1]&63,shared=raw>32,n=shared?raw&31:raw,r=(data[at+1]>>6)+1,codes=[];
  let bit=(at+2)*8,prev=-1;
  function get(w){if(bit+w>end*8)throw Error('Short Rice code');let v=0;for(let j=0;j<w;j++,bit++)v|=((data[bit>>3]>>(bit&7))&1)<<j;return v;}
- for(let j=0;j<n;j++){let q=0;while(!get(1)){if(++q>120)throw Error('Rice gap overflow');}let ix=prev+1+(q<<r)+get(r),c=get(5);if(ix>=N||!(c&15))throw Error('Invalid Rice coefficient');codes.push(ix|c<<8);prev=ix;}
+ if(shared){if(!dict.length)throw Error('Missing Rice dictionary');const mask=get(dict.length);for(let j=0;j<dict.length;j++)if(mask&(1<<j)){const c=get(5);if(!(c&15))throw Error('Invalid shared coefficient');codes.push(dict[j]|c<<8);}if(codes.length>n)throw Error('Invalid shared count');}
+ for(let j=codes.length;j<n;j++){let q=0;while(!get(1)){if(++q>120)throw Error('Rice gap overflow');}let ix=prev+1+(q<<r)+get(r),c=get(5);if(ix>=N||!(c&15)||codes.some(v=>(v&255)===ix))throw Error('Invalid Rice coefficient');codes.push(ix|c<<8);prev=ix;}
  while(bit&7)if(get(1))throw Error('Invalid Rice padding');return {gain,codes,next:bit>>3};
 }
 function vbrWalk(data,samples,visit=()=>{}){
  let count=vbrCount(samples),groups=Math.ceil(count/8),head=3*(groups+1);if(data.length<head+2*count)throw Error('Short VBR index');
- const off=i=>data[3*i]|data[3*i+1]<<8|data[3*i+2]<<16;let at=head;
- for(let g=0;g<groups;g++){if(off(g)!==at)throw Error('Invalid VBR offset');const end=off(g+1);if(end<=at||end>data.length)throw Error('Invalid VBR range');
-  for(let i=g*8;i<Math.min(count,g*8+8);i++){let f=riceRead(data,at,end);visit(f,i);at=f.next;}if(at!==end)throw Error('Invalid VBR packet length');}
- if(at!==data.length)throw Error('Invalid VBR tail');
+ const raw=i=>data[3*i]|data[3*i+1]<<8|data[3*i+2]<<16,off=i=>raw(i)&0x7fffff;let at=head;
+ for(let g=0;g<groups;g++){if(off(g)!==at)throw Error('Invalid VBR offset');const end=off(g+1);if(end<=at||end>data.length)throw Error('Invalid VBR range');let dict=[];
+  if(raw(g)&0x800000){const n=data[at++];if(!n||n>16||at+n>end)throw Error('Invalid VBR dictionary');dict=Array.from(data.subarray(at,at+n));at+=n;if(dict.some((v,i)=>v>=N||(i>0&&v<=dict[i-1])))throw Error('Invalid VBR dictionary order');}
+  for(let i=g*8;i<Math.min(count,g*8+8);i++){let f=riceRead(data,at,end,dict);visit(f,i);at=f.next;}if(at!==end)throw Error('Invalid VBR packet length');}
+ if(at!==data.length||raw(groups)!==at)throw Error('Invalid VBR tail');
 }
 function vbrEncode(x,budget,notify=()=>{}){
- const n=vbrCount(x.length),head=3*(Math.ceil(n/8)+1),cap=n*budget,mat=matrix(),a=new Float64Array(N),win=new Float64Array(2*N),opts=[];
+ const n=vbrCount(x.length),head=3*(Math.ceil(n/8)+1),mat=matrix(),a=new Float64Array(N),win=new Float64Array(2*N),opts=[],dicts=[];let cap=n*budget;
  for(let f=0;f<n;f++){
   for(let j=0;j<2*N;j++){let t=f*N-N+j;win[j]=(t>=0&&t<x.length?x[t]:0)*W[j]/32767;}
   for(let z=0;z<N;z++){let v=0,o=z*2*N;for(let j=0;j<2*N;j++)v+=win[j]*mat[o+j];a[z]=v*2/N;}
   // Weight broad low/mid energy without over-emphasizing isolated treble.
   let weights=Array.from({length:N},(_,i)=>1/(1+(i/180)**2)),power=a.reduce((s,v,i)=>s+v*v*weights[i],0);
   const ids=Array.from({length:N},(_,i)=>i).sort((i,j)=>Math.abs(a[j])*Math.sqrt(weights[j])-Math.abs(a[i])*Math.sqrt(weights[i]));
-  let candidates=[{score:0,data:new Uint8Array(2)}];
+  let candidates=[{score:0,gain:0,codes:[],data:new Uint8Array(2)}];
   for(const k of [4,6,8,10,12,16,20,24,28,32]){
    const ix=ids.slice(0,k);let max=1;for(const i of ix)max=Math.max(max,Math.abs(a[i]));let center=clamp(Math.ceil(Math.log2(max)*16),0,255);
    let best=-Infinity,gain=0,codes=[];
    for(let g=Math.max(0,center-12);g<=Math.min(255,center+8);g+=2){let score=0,cs=[];for(const i of ix){let v=Math.abs(a[i]),r=15*Math.sqrt(v/G[g]),lo=clamp(Math.floor(r),0,15),hi=clamp(lo+1,0,15),l=trunc(G[g]*lo*lo/225),h=trunc(G[g]*hi*hi/225),q=Math.abs(v-l)<=Math.abs(v-h)?lo:hi,z=trunc(G[g]*q*q/225);score+=(2*v*z-z*z)*weights[i];cs.push(i|q<<8|(a[i]<0?4096:0));}if(score>best){best=score;gain=g;codes=cs;}}
    // Partial normalization preserves quieter syllables rather than starving
    // them in loud songs. Silent frames can consume just two bytes.
-   candidates.push({score:Math.max(0,best)/Math.sqrt(Math.max(100,power)),data:riceFrame(gain,codes)});
+   candidates.push({score:Math.max(0,best)/Math.sqrt(Math.max(100,power)),gain,codes,data:riceFrame(gain,codes)});
   }
-  candidates.sort((a,b)=>a.data.length-b.data.length||b.score-a.score);let frontier=[],last=-1;for(const c of candidates)if(c.score>last){frontier.push(c);last=c.score;}opts.push(frontier);
+  opts.push(candidates);
   if(f%100===0)notify(.9*f/n);
  }
+ // Use a packet-local dictionary only when it earns its own overhead.
+ for(let g=0;g<Math.ceil(n/8);g++){
+  const group=opts.slice(g*8,g*8+8),freq=new Uint8Array(N);
+  for(const options of group)for(const c of options[6].codes)if(c>>8&15)freq[c&255]++;
+  const dict=Array.from({length:N},(_,i)=>i).filter(i=>freq[i]>=3).sort((i,j)=>freq[j]-freq[i]).slice(0,16).sort((i,j)=>i-j);
+  let savings=0;for(const options of group){const c=options[6];savings+=c.data.length-riceFrame(c.gain,c.codes,dict).length;}
+  if(dict.length&&savings>dict.length+1){dicts[g]=dict;cap-=dict.length+1;for(const options of group)for(const c of options)c.data=riceFrame(c.gain,c.codes,dict);}
+  else dicts[g]=[];
+ }
+ for(let i=0;i<opts.length;i++){let last=-1;opts[i].sort((a,b)=>a.data.length-b.data.length||b.score-a.score);opts[i]=opts[i].filter(c=>{if(c.score<=last)return false;last=c.score;return true;});}
  function choose(lambda){let bytes=0,items=[];for(const options of opts){let best=options[0],s=best.score-lambda*best.data.length;for(const o of options){let v=o.score-lambda*o.data.length;if(v>s){s=v;best=o;}}bytes+=best.data.length;items.push(best);}return {bytes,items};}
  let lo=0,hi=1,selected=choose(0);if(selected.bytes>cap){while(choose(hi).bytes>cap)hi*=2;for(let i=0;i<26;i++){let m=(lo+hi)/2;if(choose(m).bytes>cap)lo=m;else hi=m;}selected=choose(hi);}
- const out=new Uint8Array(head+selected.bytes);let at=head;function index(i){out[3*i]=at;out[3*i+1]=at>>8;out[3*i+2]=at>>16;}
- for(let i=0;i<n;i++){if(i%8===0)index(i/8);out.set(selected.items[i].data,at);at+=selected.items[i].data.length;}index(Math.ceil(n/8));notify(1);return out;
+ const out=new Uint8Array(head+selected.bytes+dicts.reduce((s,d)=>s+(d.length?1+d.length:0),0));let at=head;function index(i,flag=false){out[3*i]=at;out[3*i+1]=at>>8;out[3*i+2]=(at>>16)|(flag?128:0);}
+ for(let i=0;i<n;i++){if(i%8===0){const d=dicts[i/8];index(i/8,!!d.length);if(d.length){out[at++]=d.length;out.set(d,at);at+=d.length;}}out.set(selected.items[i].data,at);at+=selected.items[i].data.length;}index(Math.ceil(n/8));notify(1);return out;
 }
 function vbrDecode(data,samples){const stride=53,old=new Uint8Array(vbrCount(samples)*stride);vbrWalk(data,samples,(f,i)=>{let at=i*stride;old[at]=f.gain;let bit=8;for(const c of f.codes)bit=writeBits(old,at,bit,c,13);});return mdctDecode(old,samples,32);}
 
