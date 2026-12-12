@@ -48,7 +48,7 @@ static void draw(void){
  if(old_qr||old_track!=t||old_mode!=mode||old_repeat!=repeat){
   clear(bg);label(14,26,"SENPAI PLAYER",orange,lcd_brand);char n[12];num2(n,t+1);unsigned k=slen(n);n[k++]='/';num2(n+k,bank.count);right(226,26,n,muted,lcd_small);
   rect(14,45,212,94,panel);if(!x.bitmap){char title[27];title_ascii(title,x.title);label(14,163,title,fg,lcd_brand);}
-  char s[40];const char*kind=mode?"SOUNDBOARD":"MUSIC";unsigned z=0;while(*kind)s[z++]=*kind++;s[z++]=' ';s[z++]=(char)0xb7;s[z++]=' ';const char*rate=x.rate==6000?"6 kHz":x.rate==8000?"8 kHz":x.rate==12000?"12 kHz":x.rate==16000?"16 kHz":"22.05 kHz";while(*rate)s[z++]=*rate++;s[z]=0;label(14,181,s,muted,lcd_small);right(226,181,mode?"ONESHOT":repeat==1?"REPEAT":repeat==2?"ALL":"ONCE",muted,lcd_small);
+  char s[40];const char*kind=mode?"SOUNDBOARD":"MUSIC";unsigned z=0;while(*kind)s[z++]=*kind++;s[z++]=' ';s[z++]=(char)0xb7;s[z++]=' ';const char*rate=x.rate==6000?"6 kHz":x.rate==8000?"8 kHz":x.rate==10000?"10 kHz":x.rate==12000?"12 kHz":x.rate==16000?"16 kHz":"22.05 kHz";while(*rate)s[z++]=*rate++;s[z]=0;label(14,181,s,muted,lcd_small);right(226,181,mode?"ONESHOT":repeat==1?"REPEAT":repeat==2?"ALL":"ONCE",muted,lcd_small);
   txttime(s,x.samples/x.rate);right(226,211,s,accent,lcd_small);
   old_pos=old_play=last_bar=last_sec=last_title=~0u;title_epoch=millis();old_track=t;old_mode=mode;old_repeat=repeat;old_qr=0;for(int i=0;i<KEY_COUNT;i++)led_key(i,(uint32_t)i==t%27);
  }
