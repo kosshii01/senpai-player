@@ -133,3 +133,5 @@ const errorText=s=>language==='ja'?(errorTranslations[s]??s):tr(s);
 // v0.3.0: compact combinatorial transform mode; old banks still decode.
 
 Object.assign(translations,{'音源を実機で確認中…':'Verifying bank on device…','音源確認済み':'Audio bank verified'});
+
+Object.assign(translations,{"Tiny / Balanced / Musicは疎MDCT（6/8/12kHz）、Naturalは波形予測型2bit圧縮（8kHz）、Clear / HighはIMA ADPCM（16/22.05kHz）。金属的な響きが気になる曲はNaturalを試してください。全てモノラル、全尺。":'Tiny / Balanced / Music use sparse MDCT (6/8/12 kHz); Natural uses 2-bit predictive waveform compression (8 kHz); Clear / High use IMA ADPCM (16/22.05 kHz). Try Natural if metallic ringing is noticeable. All are mono and preserve duration.'});
