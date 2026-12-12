@@ -42,6 +42,11 @@ jobs:
           node tests/make_fixture.js "$RUNNER_TEMP/test-bank"
           node tests/test_pack.mjs "$RUNNER_TEMP/test-bank" docs/target
           python tests/check_fwsc.py "$RUNNER_TEMP/test-bank" docs/target "$RUNNER_TEMP/foma/tools/fm1pkg_make.py"
+      - name: Verify real-browser manager and local persistence
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/browser_v020.py
       - name: Reject private media
         run: |
           test -z "$(find docs -type f \( -iname '*.spb' -o -iname '*.senpai' -o -iname '*.fwsc' -o -iname '*.rfm1' -o -iname '*.wav' -o -iname '*.mp3' -o -iname '*.flac' -o -iname '*.m4a' \) -print)"

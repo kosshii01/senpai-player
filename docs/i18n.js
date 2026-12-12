@@ -110,3 +110,22 @@ let language=(()=>{try{const v=localStorage.getItem('senpai-language');if(v==='j
 const tr=s=>language==='en'?(translations[s]??s):s;
 function applyLanguage(){document.documentElement.lang=language;for(const e of document.querySelectorAll('[data-i18n]'))e.textContent=tr(e.dataset.i18n);for(const e of document.querySelectorAll('[data-i18n-aria]'))e.setAttribute('aria-label',tr(e.dataset.i18nAria));document.getElementById('language').value=language;}
 function setLanguage(v){language=v==='ja'?'ja':'en';try{localStorage.setItem('senpai-language',language);}catch{}applyLanguage();}
+
+const errorTranslations={
+  "Disconnect other FM-1/MIDI devices.": "ほかのFM-1やMIDI機器を取り外してください。",
+  "Ambiguous MIDI output.": "MIDI出力先を一意に特定できません。",
+  "Web MIDI unavailable. Use desktop Chrome or Edge over HTTPS.": "Web MIDI非対応です。PC版ChromeまたはEdgeで開いてください。",
+  "Allow MIDI SysEx access.": "MIDI SysExへのアクセスを許可してください。",
+  "FM-1 not found. Use a USB data cable and close other MIDI apps.": "FM-1が見つかりません。データ通信対応USBケーブルを使い、ほかのMIDIアプリを閉じてください。",
+  "Device changed. Check connection again.": "接続先が変更されました。再度接続を確認してください。",
+  "Recovery did not finish.": "復旧処理が完了していません。",
+  "Device did not return.": "再起動後の機器が見つかりません。",
+  "Bank exceeds capacity": "容量オーバーです。",
+  "Invalid bank": "無効な音源バンクです。",
+  "Invalid track": "無効な収録曲です。",
+  "Template SHA-256 mismatch": "テンプレートのSHA-256が一致しません。",
+  "Invalid template manifest": "テンプレート情報が不正です。",
+  "Invalid MDCT coefficient": "不正なMDCT係数です。",
+  "Invalid ADPCM index": "不正なADPCMインデックスです。"
+};
+const errorText=s=>language==='ja'?(errorTranslations[s]??s):tr(s);
