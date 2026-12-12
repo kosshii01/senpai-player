@@ -6,6 +6,12 @@
 
 **[今すぐWebマネージャーを開く / Launch the player manager](https://kosshii01.github.io/senpai-player/)** · Chrome / Edge recommended. No installation required for the manager.
 
+## Player display / 実際の表示
+
+![SENPAI PLAYER firmware display — playing and stopped](assets/lcd-preview.png)
+
+*Actual 240×240 RGB565 framebuffer rendered by the compiled firmware in the host test, using synthetic demonstration data. Left: playing; right: stopped. Physical LCD appearance may differ.*
+
 Your sounds. Your rules. An independent audio player for M-VAVE FM-1, derived from the LOTUS 39 codec and transport approach. No bundled music. Not affiliated with M-VAVE.
 
 ## Try the manager now
