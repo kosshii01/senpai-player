@@ -8,7 +8,7 @@ longname='日本語 初音ミク SENPAI PLAYER '+('Long filename audio test segm
 with wave.open('/tmp/'+longname,'wb') as w:
  w.setparams((1,2,16000,0,'NONE','not compressed'));w.writeframes(b''.join(struct.pack('<h',int(13000*math.sin(i*2*math.pi*443/16000))) for i in range(16000)))
 with sync_playwright() as p:
- b=p.chromium.launch(headless=True,args=['--no-sandbox','--autoplay-policy=no-user-gesture-required']);c=b.new_context(locale='en-US',accept_downloads=True);page=c.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ b=p.chromium.launch(headless=True,args=['--no-sandbox','--autoplay-policy=no-user-gesture-required']);c=b.new_context(locale='en-US',accept_downloads=True);page=c.new_page();errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('Browser page error:',e,flush=True)))
  page.goto(url);page.wait_for_function("document.querySelector('#savestate').textContent==='Local storage enabled'");assert page.locator('html').get_attribute('lang')=='en';assert page.locator('h1').text_content()=='Make it your player.'
  assert page.get_by_text('Tested on physical hardware, including updates and recovery. Do not unplug USB during writing.',exact=True).is_visible()
  assert 'Independent FM-1 music player and soundboard.' in page.locator('footer').inner_text()

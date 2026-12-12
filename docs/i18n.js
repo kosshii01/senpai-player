@@ -106,7 +106,8 @@ const translations={
   "機種ID確認済み": "Device identity verified",
   "上限": "Bank limit",
   "メタデータ込みのバンク容量。": "Bank size includes metadata.",
-  "空のプレイヤー（QR表示）を書き込みますか？": "Install an empty player (QR screen)?"
+  "空のプレイヤー（QR表示）を書き込みますか？": "Install an empty player (QR screen)?",
+  "Tiny / Musicは疎MDCT（6/12kHz）、Balancedは適応型MDCT（8kHz）、Smart VBR / Smart VBR+は可変ビットレートMDCT（12kHz）、Naturalは波形予測型2bit圧縮（8kHz）、Clear / HighはIMA ADPCM（16/22.05kHz）。全てモノラル、全尺。曲ごとに詳細設定と試聴で調整できます。": "Tiny / Music use sparse MDCT (6/12 kHz), Balanced uses adaptive MDCT (8 kHz), Smart VBR / Smart VBR+ use variable-rate MDCT (12 kHz), Natural uses 2-bit predictive coding (8 kHz), and Clear / High use IMA ADPCM (16/22.05 kHz). All preserve full duration in mono. Fine-tune and preview each track."
 };
 let language=(()=>{try{const v=localStorage.getItem('senpai-language');if(v==='ja'||v==='en')return v;}catch{}return /^ja(?:-|$)/i.test(navigator.language||'')?'ja':'en';})();
 const tr=s=>language==='en'?(translations[s]??s):s;
@@ -136,7 +137,6 @@ const errorText=s=>language==='ja'?(errorTranslations[s]??s):tr(s);
 
 Object.assign(translations,{'音源を実機で確認中…':'Verifying bank on device…','音源確認済み':'Audio bank verified'});
 
-  "Tiny / Musicは疎MDCT（6/12kHz）、Balancedは適応型MDCT（8kHz）、Smart VBR / Smart VBR+は可変ビットレートMDCT（12kHz）、Naturalは波形予測型2bit圧縮（8kHz）、Clear / HighはIMA ADPCM（16/22.05kHz）。全てモノラル、全尺。曲ごとに詳細設定と試聴で調整できます。": "Tiny / Music use sparse MDCT (6/12 kHz), Balanced uses adaptive MDCT (8 kHz), Smart VBR / Smart VBR+ use variable-rate MDCT (12 kHz), Natural uses 2-bit predictive coding (8 kHz), and Clear / High use IMA ADPCM (16/22.05 kHz). All preserve full duration in mono. Fine-tune and preview each track.",
 
 Object.assign(translations,{"詳細設定":"Details","詳細設定あり":"Custom audio settings","音質の詳細設定":"Advanced audio settings","曲ごとに容量と音質を調整します。設定変更後は元音源から再変換します。":"Adjust size and quality per track. Changes re-encode from the original.","圧縮方式":"Codec","サンプルレート":"Sample rate","ビット配分":"Bit allocation","高域カット":"Low-pass cutoff","0＝自動。刺さる高音を抑えたい場合は下げてください。":"0 = automatic. Lower it to reduce harsh treble.","チャンネル":"Channel","モノラル合成":"Mono mix","入力ゲイン":"Input gain","全尺":"Full length","自動":"Auto","プリセットに戻す":"Reset to preset","変換エンジンが更新されたため再変換しています。":"Encoder updated; re-encoding existing tracks.","再変換完了。":"Re-encoding complete.","ページと実機用テンプレートのバージョンが異なります。Ctrl＋F5で再読み込みしてください。":"Page and firmware template versions differ. Reload with Ctrl+F5."});
 

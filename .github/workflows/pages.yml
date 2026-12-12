@@ -22,6 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check browser JavaScript syntax
+        run: |
+          for f in docs/*.js docs/*.mjs; do node --check "$f"; done
       - name: Prepare antialiased UI font tools
         run: |
           python3 -m pip install pillow
