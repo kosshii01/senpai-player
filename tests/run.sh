@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 node --check docs/codec.js
 node --check docs/manager.js
+node tests/test_progress.mjs
 node tests/make_fixture.js "$tmp"
 python3 - "$tmp" <<'PY'
 from pathlib import Path

@@ -131,3 +131,5 @@ const errorTranslations={
 const errorText=s=>language==='ja'?(errorTranslations[s]??s):tr(s);
 
 // v0.3.0: compact combinatorial transform mode; old banks still decode.
+
+Object.assign(translations,{'音源を実機で確認中…':'Verifying bank on device…','音源確認済み':'Audio bank verified'});

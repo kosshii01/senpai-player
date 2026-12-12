@@ -213,7 +213,7 @@ export class Updater {
         return { served, finished: false, lost: true }
       }
       served++
-      if (onProgress) onProgress(served, r.addr)
+      if (onProgress) onProgress(served, r.addr, r.len)
     }
   }
 
@@ -253,7 +253,7 @@ export class Updater {
   async write(ota, image, step) {
     ota.link.send(UPGRADE)
     await sleep(2000)
-    const s2 = await this.serve(ota.link, image, 0xf0000000, 180000, (n) => step('write', n))
+    const s2 = await this.serve(ota.link, image, 0xf0000000, 180000, (n, addr, len) => step('write', n, addr, len))
     ota.link.close()
     return s2
   }

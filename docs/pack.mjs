@@ -28,5 +28,5 @@ export async function assemble(raw,m,b,S){
  slot.fill(255);slot.set(b);need(await sha(slot.subarray(0,b.length))===await sha(b),'Bank insertion mismatch');
  w16(a,34,crc16(a.subarray(0x120,0x120+SLOT)));w16(a,32,crc16(a.subarray(34,64)));w16(a,2,crc16(a.subarray(32)));w16(a,0,crc16(a.subarray(2,32)));sfc(a);f.set(a,0x4000);
  w16(e.e,4,crc16(f));enc(e.e,0,80);l.set(e.e,64);w16(h,2,crc16(l.subarray(64,224)));w16(h,0,crc16(h.subarray(2)));enc(h,0,64);l.set(h,0);
- const fw=wrap(l,raw),check=unpack(fw),final=areaOf(check.l.subarray(e.off,e.off+e.n));need(await sha(final.subarray(0x120+m.offset,0x120+m.offset+b.length))===await sha(b),'Final bank verification failed');return {fw,image:check.l,product,tracks:p.tracks.length,sha:await sha(fw)};
+ const fw=wrap(l,raw),check=unpack(fw),final=areaOf(check.l.subarray(e.off,e.off+e.n));need(await sha(final.subarray(0x120+m.offset,0x120+m.offset+b.length))===await sha(b),'Final bank verification failed');return {fw,image:check.l,product,tracks:p.tracks.length,bankCRC:u32(b,12),flashOffset:e.off,flashSize:e.n,sha:await sha(fw)};
 }
