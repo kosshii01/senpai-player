@@ -139,3 +139,5 @@ Object.assign(translations,{"Tiny / Balanced / Musicは疎MDCT（6/8/12kHz）、
 Object.assign(translations,{"詳細設定":"Details","詳細設定あり":"Custom audio settings","音質の詳細設定":"Advanced audio settings","曲ごとに容量と音質を調整します。設定変更後は元音源から再変換します。":"Adjust size and quality per track. Changes re-encode from the original.","圧縮方式":"Codec","サンプルレート":"Sample rate","ビット配分":"Bit allocation","高域カット":"Low-pass cutoff","0＝自動。刺さる高音を抑えたい場合は下げてください。":"0 = automatic. Lower it to reduce harsh treble.","チャンネル":"Channel","モノラル合成":"Mono mix","入力ゲイン":"Input gain","全尺":"Full length","自動":"Auto","プリセットに戻す":"Reset to preset","変換エンジンが更新されたため再変換しています。":"Encoder updated; re-encoding existing tracks.","再変換完了。":"Re-encoding complete.","ページと実機用テンプレートのバージョンが異なります。Ctrl＋F5で再読み込みしてください。":"Page and firmware template versions differ. Reload with Ctrl+F5."});
 
 Object.assign(translations,{"圧縮後を試聴":"Preview compressed","現在の設定で試聴できます。":"Preview the current settings.","試聴用に変換中…":"Encoding for preview…","原音を再生中":"Playing original","圧縮後を再生中":"Playing compressed"});
+
+Object.assign(translations,{'適用後の合計':'Project total after applying'});

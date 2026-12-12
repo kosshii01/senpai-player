@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.9.0 — development prototype
+# SENPAI PLAYER v0.9.1 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -132,3 +132,5 @@ Balanced now allocates 6/10/16 coefficients per frame using exact fixed-budget d
 Codec 6 uses variable-length Rice-coded spectral position gaps, up to 32 nonzero coefficients per frame, globally optimized allocation across a whole track, and 24-bit seek offsets every eight frames. Smart VBR and Smart VBR+ use 12 kHz with 12 and 16 bytes/frame ceilings plus seek metadata respectively. Actual size is shown after encoding. This is not a guarantee of equal perceptual quality to Music on all material. Settings dialog previews the exact encoded audio before applying, retains playback position when changing settings, and reuses the preview conversion on Apply. KNOB1 uses LOTUS 39-style detent-normalized acceleration. Orange hardware palette is saturated (RGB 255,92,0). No change to the 480 KiB audio reservation. All new/old banks are validated before flashing. FM-1_969; physical timing and listening require testing.
 
 The VBR encoder also considers a packet-local dictionary of repeated spectral positions; it is used only when estimated savings exceed its metadata cost. Earlier Rice VBR packets remain decodable. This shares frequency positions, not audio samples or copyrighted source files.
+
+Music / fixed 16-peak MDCT now attempts lossless re-packing of the exact original quantized spectral data using Rice coding and packet dictionaries. The browser keeps the old format if re-packing would not save bytes. This guarantees no additional reconstruction loss relative to the original Music encoder, but the savings depend on the source. `node tests/benchmark_vbr.js` checks bit-exact output for six synthetic signals.

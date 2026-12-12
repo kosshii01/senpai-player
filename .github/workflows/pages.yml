@@ -45,8 +45,8 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/make_template.py" publish "$PWD" "$GITHUB_WORKSPACE/docs/target"
       - name: Publish version-matched template paths
         run: |
-          mkdir -p docs/target/0.9.0
-          cp docs/target/manifest.json docs/target/template.bin docs/target/0.9.0/
+          mkdir -p docs/target/0.9.1
+          cp docs/target/manifest.json docs/target/template.bin docs/target/0.9.1/
       - name: Verify browser FWSC builder
         run: |
           mkdir -p "$RUNNER_TEMP/test-bank"
