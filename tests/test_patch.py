@@ -5,6 +5,7 @@ sys.path.insert(0,str(root/'tools'))
 from make_template import placeholder,CAP
 tmp=pathlib.Path(sys.argv[1]);src=tmp/'patchsrc';shutil.copytree(root/'src',src)
 holder=placeholder()
+shutil.copy2(tmp/'lcd_aa_generated.h',src/'lcd_aa_generated.h')
 (src/'bank_slot.h').write_text('#pragma once\n#include <stdint.h>\nextern const uint8_t senpai_bank[];\n#define senpai_bank_size '+str(CAP)+'u\n')
 (src/'bank_slot.c').write_text('#include <stdint.h>\nconst uint8_t senpai_bank[]={'+','.join(map(str,holder))+'};\n')
 exe=tmp/'patch-probe'
@@ -16,6 +17,8 @@ def run(name,bank,count,error):
 run('empty-patched',(tmp/'empty.spb').read_bytes(),0,0)
 fixture=(tmp/'fixture.spb').read_bytes();run('six-patched',fixture,6,0)
 run('bitmap-patched',(tmp/'bitmap.spb').read_bytes(),6,0)
+run('scroll-patched',(tmp/'scroll.spb').read_bytes(),6,0)
+run('bad-scroll-patched',(tmp/'bad-scroll.spb').read_bytes(),0,4)
 bad=bytearray(fixture);bad[-1]^=1;run('corrupt-patched',bytes(bad),0,3)
 run('rank-patched',(tmp/'bad-rank.spb').read_bytes(),0,4)
 entry=bytearray(fixture[32+2*96:32+3*96]);off,size=struct.unpack_from('<II',entry)
