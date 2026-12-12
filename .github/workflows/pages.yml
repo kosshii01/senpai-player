@@ -1,8 +1,8 @@
-name: Publish SENPAI Manager
+name: Build target and publish SENPAI Manager
 on:
   push:
     branches: [main]
-    paths: ['docs/**','.github/workflows/pages.yml']
+    paths: ['docs/**','src/**','tools/**','firmware.json','.github/workflows/pages.yml','tests/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,11 +16,33 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: node --check docs/codec.js && node --check docs/manager.js
-      - name: Reject private audio or firmware in site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sh tests/run.sh
+      - name: Build reserved-slot hardware target
+        run: |
+          set -euo pipefail
+          git clone https://github.com/konsumer/foma.git "$RUNNER_TEMP/foma"
+          cd "$RUNNER_TEMP/foma"
+          git checkout --detach 885100f027356014b42a1d9c7d9902eb3ac41801
+          cp "$GITHUB_WORKSPACE"/src/* src/
+          cp "$GITHUB_WORKSPACE/firmware.json" .
+          python "$GITHUB_WORKSPACE/tools/make_template.py" prepare "$PWD" "$GITHUB_WORKSPACE/docs/target"
+          docker pull --platform linux/amd64 konsumer/foma-toolchain
+          IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' konsumer/foma-toolchain)"
+          echo "Toolchain: $IMAGE"
+          docker run --rm --init --platform linux/amd64 -v "$PWD:/work" -w /work "$IMAGE" python3 tools/build.py
+          python "$GITHUB_WORKSPACE/tools/make_template.py" publish "$PWD" "$GITHUB_WORKSPACE/docs/target"
+      - name: Verify browser FWSC builder
+        run: |
+          mkdir -p "$RUNNER_TEMP/test-bank"
+          node tests/make_fixture.js "$RUNNER_TEMP/test-bank"
+          node tests/test_pack.mjs "$RUNNER_TEMP/test-bank" docs/target
+          python tests/check_fwsc.py "$RUNNER_TEMP/test-bank" docs/target "$RUNNER_TEMP/foma/tools/fm1pkg_make.py"
+      - name: Reject private media
         run: |
           test -z "$(find docs -type f \( -iname '*.spb' -o -iname '*.senpai' -o -iname '*.fwsc' -o -iname '*.rfm1' -o -iname '*.wav' -o -iname '*.mp3' -o -iname '*.flac' -o -iname '*.m4a' \) -print)"
       - uses: actions/configure-pages@v5

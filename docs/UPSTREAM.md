@@ -1,0 +1,1 @@
+Foma fm1ota.mjs is copied from web/fm1ota.js at 885100f027356014b42a1d9c7d9902eb3ac41801, Copyright 2026 Leo Kuroshita / Hügelton Instruments, GPL-3.0-only. pack.mjs adapts tools/fm1pkg_make.py at the same revision. https://github.com/konsumer/foma/tree/885100f027356014b42a1d9c7d9902eb3ac41801
