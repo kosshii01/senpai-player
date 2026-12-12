@@ -1,13 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 const SENPAI=(()=>{
 const N=240, CAP=480*1024, MAX=128, HEAD=32, ENTRY=96;
-const Q={tiny:{label:'Tiny',rate:6000,k:6,codec:1},balanced:{label:'Balanced',rate:8000,k:10,codec:1},music:{label:'Music',rate:12000,k:16,codec:1},clear:{label:'Clear',rate:16000,k:0,codec:2},high:{label:'High',rate:22050,k:0,codec:2}};
+const LEGACY={tiny:{label:'Tiny',rate:6000,k:6,codec:1},balanced:{label:'Balanced',rate:8000,k:10,codec:1},music:{label:'Music',rate:12000,k:16,codec:1},clear:{label:'Clear',rate:16000,k:0,codec:2},high:{label:'High',rate:22050,k:0,codec:2}};
+const Q=Object.fromEntries(Object.entries(LEGACY).map(([k,v])=>[k,{...v,codec:v.codec===1?3:2}]));
 const steps=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767],idx=[-1,-1,-1,-1,2,4,6,8];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),trunc=Math.trunc;
 const G=Int32Array.from({length:256},(_,i)=>Math.round(2**(i/16))),C=Int16Array.from({length:8*N},(_,i)=>Math.round(32767*Math.cos(2*Math.PI*i/(8*N)))),W=Int16Array.from({length:2*N},(_,i)=>Math.round(32767*Math.sin(Math.PI*(i+.5)/(2*N))));
 let M;
 function matrix(){if(M)return M;M=new Float32Array(N*2*N);for(let k=0;k<N;k++)for(let i=0;i<2*N;i++)M[k*2*N+i]=C[((2*i+1+N)*(2*k+1))%(8*N)]/32767;return M;}
-function bytesFor(samples,q){return q.codec===1?(Math.ceil(samples/N)+1)*(1+Math.ceil(13*q.k/8)):Math.ceil(samples/256)*132;}
+function groups(k){return k===16?[10,6]:[k];}
+const widths=[0,8,15,22,28,33,38,43,48,53,58];
+function compactStride(k){return Math.ceil((8+5*k+groups(k).reduce((s,g)=>s+widths[g],0))/8);}
+function bytesFor(samples,q){return q.codec===1?(Math.ceil(samples/N)+1)*(1+Math.ceil(13*q.k/8)):q.codec===3?(Math.ceil(samples/N)+1)*compactStride(q.k):Math.ceil(samples/256)*132;}
 function info(duration,key){const q=Q[key],samples=Math.max(1,Math.round(duration*q.rate));return {...q,samples,bytes:bytesFor(samples,q)}}
 function resample(channels,src,dst){const len=channels[0].length,out=new Int16Array(Math.max(1,Math.round(len*dst/src)));const ratio=src/dst,cut=Math.min(1,dst/src)*.92,radius=Math.ceil(12/cut);const mono=new Float32Array(len);for(const c of channels)for(let i=0;i<len;i++)mono[i]+=c[i]/channels.length;
 for(let i=0;i<out.length;i++){const t=i*ratio,b=Math.floor(t);let v=0,w=0;for(let j=b-radius+1;j<=b+radius;j++){if(j<0||j>=len)continue;const d=t-j;if(Math.abs(d)>=radius)continue;const s=d===0?cut:Math.sin(Math.PI*cut*d)/(Math.PI*d);const a=s*(.5+.5*Math.cos(Math.PI*d/radius));v+=mono[j]*a;w+=a;}out[i]=clamp(Math.round(32767*v/(w||1)),-32768,32767);}return out;}
@@ -16,14 +20,51 @@ for(let f=0;f<=hops;f++){for(let i=0;i<2*N;i++){const j=f*N-N+i;window[i]=(j>=0&
 let max=1;for(const j of chosen)max=Math.max(max,Math.abs(a[j]));let g=clamp(Math.ceil(Math.log2(max)*16),0,255),o=f*stride;out[o++]=g;let bits=0,n=0;for(const j of chosen){const q=clamp(Math.round(15*Math.sqrt(Math.abs(a[j])/G[g])),0,15),v=j|(q<<8)|(a[j]<0?4096:0);bits|=v<<n;n+=13;while(n>=8){out[o++]=bits&255;bits>>>=8;n-=8;}}if(n)out[o]=bits&255;if(f%100===0)notify(f/(hops+1));}return out;}
 function mdctDecode(data,samples,k){const stride=1+Math.ceil(13*k/8),out=new Int16Array(samples),acc=new Int32Array(2*N),prev=new Int32Array(N);for(let f=0;f<data.length/stride;f++){let o=f*stride,g=G[data[o++]],bits=0,n=0;acc.fill(0);for(let j=0;j<k;j++){while(n<13){bits|=data[o++]<<n;n+=8;}const c=bits&8191;bits>>>=13;n-=13;const ix=c&255,q=(c>>8)&15;let v=trunc(g*q*q/225);if(c&4096)v=-v;let ph=((1+N)*(2*ix+1))%(8*N),step=2*(2*ix+1);for(let i=0;i<2*N;i++){acc[i]+=(v*C[ph])>>15;ph+=step;if(ph>=8*N)ph-=8*N;}}
 for(let i=0;i<N;i++){const a=Math.floor(acc[i]*W[i]/32768),b=Math.floor(acc[i+N]*W[i+N]/32768),at=(f-1)*N+i;if(f&&at<samples)out[at]=clamp(prev[i]+a,-32768,32767);prev[i]=b;}}return out;}
+
+// Combinatorial number system: sorted, distinct frequency bins are represented
+// by a rank. The decoder stores no entropy model and each frame is seekable.
+// Quantizer search minimizes coefficient squared error, including the legacy
+// frame among candidates; the perceptual score is not a listening-test claim.
+const CH=Array.from({length:11},()=>Array(N+1).fill(0n));
+for(let n=0;n<=N;n++){CH[0][n]=1n;for(let k=1;k<=10&&k<=n;k++)CH[k][n]=n===k?1n:CH[k][n-1]+CH[k-1][n-1];}
+function rank(indices){return indices.reduce((s,n,j)=>s+CH[j+1][n],0n);}
+function unrank(v,k){if(v>=CH[k][N])throw Error('Invalid combinatorial rank');const a=Array(k);let hi=N-1;for(let j=k;j>0;j--){let lo=j-1,r=hi;while(lo<r){let m=(lo+r+1)>>1;if(CH[j][m]<=v)lo=m;else r=m-1;}a[j-1]=lo;v-=CH[j][lo];hi=lo-1;}return a;}
+function writeBits(out,base,bit,v,n){v=BigInt(v);for(let j=0;j<n;j++){if(v&1n)out[base+((bit+j)>>3)]|=1<<((bit+j)&7);v>>=1n;}return bit+n;}
+function readBits(data,base,bit,n){let v=0n;for(let j=n-1;j>=0;j--)v=(v<<1n)|BigInt((data[base+((bit+j)>>3)]>>((bit+j)&7))&1);return v;}
+function compactFrame(data,base,k){let bit=8,ids=[];for(const g of groups(k)){let v=readBits(data,base,bit,widths[g]);bit+=widths[g];let a=unrank(v,g);if(ids.length&&a[0]<=ids[ids.length-1])throw Error('Invalid coefficient order');ids.push(...a);}let codes=ids.map(ix=>{const q=Number(readBits(data,base,bit,5));bit+=5;return ix|(q<<8);});for(;bit<compactStride(k)*8;bit++)if(Number(readBits(data,base,bit,1)))throw Error('Invalid frame padding');return codes;}
+function compactEncode(x,k,notify=()=>{}){
+ const mat=matrix(),hops=Math.ceil(x.length/N),stride=compactStride(k),out=new Uint8Array((hops+1)*stride),window=new Float32Array(2*N),a=new Float32Array(N);
+ for(let f=0;f<=hops;f++){
+  for(let i=0;i<2*N;i++){const j=f*N-N+i;window[i]=(j>=0&&j<x.length?x[j]:0)*W[i]/32767;}
+  for(let z=0;z<N;z++){let s=0,o=z*2*N;for(let i=0;i<2*N;i++)s+=window[i]*mat[o+i];a[z]=s*2/N;}
+  const weighted=Array.from({length:N},(_,i)=>i).sort((i,j)=>Math.abs(a[j])*Math.min(1.6,1+j/180)-Math.abs(a[i])*Math.min(1.6,1+i/180)).slice(0,k);
+  const energy=Array.from({length:N},(_,i)=>i).sort((i,j)=>Math.abs(a[j])-Math.abs(a[i])).slice(0,k);
+  let best=-Infinity,bg=0,bc=[];
+  function evaluate(ids,g,legacy){
+   let score=0,codes=[];
+   for(const j of ids){let x=Math.abs(a[j]),q=clamp(Math.round(15*Math.sqrt(x/G[g])),0,15);
+    if(!legacy){let r=15*Math.sqrt(x/G[g]),lo=clamp(Math.floor(r),0,15),hi=clamp(lo+1,0,15);q=Math.abs(x-trunc(G[g]*lo*lo/225))<=Math.abs(x-trunc(G[g]*hi*hi/225))?lo:hi;}
+    let v=trunc(G[g]*q*q/225);score+=2*x*v-v*v;codes.push(j|q<<8|(a[j]<0?4096:0));}
+   if(score>best){best=score;bg=g;bc=codes;}
+  }
+  for(const ids of [weighted,energy]){let max=1;for(const j of ids)max=Math.max(max,Math.abs(a[j]));let g=clamp(Math.ceil(Math.log2(max)*16),0,255);evaluate(ids,g,true);for(let n=Math.max(0,g-16);n<=Math.min(255,g+12);n++)evaluate(ids,n,false);}
+  bc.sort((a,b)=>(a&255)-(b&255));const base=f*stride;out[base]=bg;let bit=8,at=0;
+  for(const g of groups(k)){bit=writeBits(out,base,bit,rank(bc.slice(at,at+g).map(c=>c&255)),widths[g]);at+=g;}
+  for(const c of bc)bit=writeBits(out,base,bit,c>>>8,5);
+  if(f%100===0)notify(f/(hops+1));
+ }
+ return out;
+}
+function compactDecode(data,samples,k){const stride=compactStride(k),oldStride=1+Math.ceil(13*k/8),old=new Uint8Array(data.length/stride*oldStride);for(let f=0;f<data.length/stride;f++){const at=f*stride,base=f*oldStride;old[base]=data[at];let bit=8;for(const c of compactFrame(data,at,k))bit=writeBits(old,base,bit,c,13);}return mdctDecode(old,samples,k);}
+
 function imaStep(pred,index,n){const s=steps[index];let d=s>>3;if(n&1)d+=s>>2;if(n&2)d+=s>>1;if(n&4)d+=s;return [clamp(pred+(n&8?-d:d),-32768,32767),clamp(index+idx[n&7],0,88)];}
 function adpcmEncode(x,notify=()=>{}){let o=new Uint8Array(Math.ceil(x.length/256)*132),index=0;for(let p=0,b=0;p<x.length;p+=256,b+=132){let pred=x[p];o[b]=pred&255;o[b+1]=(pred>>8)&255;o[b+2]=index;o[b+3]=0;for(let i=1;i<256;i++){let diff=(x[Math.min(p+i,x.length-1)]-pred),n=diff<0?8:0;diff=Math.abs(diff);let s=steps[index];if(diff>=s){n|=4;diff-=s;}if(diff>=s>>1){n|=2;diff-=s>>1;}if(diff>=s>>2)n|=1;[pred,index]=imaStep(pred,index,n);o[b+4+((i-1)>>1)]|=n<<(((i-1)&1)*4);}if(b%13200===0)notify(p/x.length);}return o;}
 function adpcmDecode(data,samples){const out=new Int16Array(samples);for(let p=0,b=0;p<samples;p+=256,b+=132){let pred=(data[b]|data[b+1]<<8)<<16>>16,index=data[b+2];out[p]=pred;for(let i=1;i<256&&p+i<samples;i++){const n=(data[b+4+((i-1)>>1)]>>(((i-1)&1)*4))&15;[pred,index]=imaStep(pred,index,n);out[p+i]=pred;}}return out;}
 function waveform(x){const a=new Uint8Array(32);for(let k=0;k<32;k++){let max=0;for(let i=Math.floor(k*x.length/32);i<Math.floor((k+1)*x.length/32);i++)max=Math.max(max,Math.abs(x[i]));a[k]=Math.min(255,Math.round(max/128));}return a;}
-function encode(channels,src,key,notify=()=>{}){const q=Q[key];if(!q)throw Error('Invalid quality');notify(0);const pcm=resample(channels,src,q.rate);const data=q.codec===1?mdctEncode(pcm,q.k,notify):adpcmEncode(pcm,notify);return {data,samples:pcm.length,rate:q.rate,codec:q.codec,k:q.k,wave:waveform(pcm)};}
-function decode(t){return t.codec===1?mdctDecode(t.data,t.samples,t.k):adpcmDecode(t.data,t.samples);}
+function encode(channels,src,key,notify=()=>{}){const q=Q[key];if(!q)throw Error('Invalid quality');notify(0);const pcm=resample(channels,src,q.rate);const data=q.codec===1?mdctEncode(pcm,q.k,notify):q.codec===3?compactEncode(pcm,q.k,notify):adpcmEncode(pcm,notify);return {data,samples:pcm.length,rate:q.rate,codec:q.codec,k:q.k,wave:waveform(pcm)};}
+function decode(t){return t.codec===1?mdctDecode(t.data,t.samples,t.k):t.codec===3?compactDecode(t.data,t.samples,t.k):adpcmDecode(t.data,t.samples);}
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
 function bank(tracks,mode=0){if(tracks.length>MAX)throw Error('Maximum '+MAX+' tracks');let total=HEAD+ENTRY*tracks.length+tracks.reduce((s,t)=>s+t.data.length,0);if(total>CAP)throw Error('Bank exceeds capacity');let out=new Uint8Array(total),d=new DataView(out.buffer);out.set([83,80,66,49]);d.setUint16(4,1,true);d.setUint16(6,tracks.length,true);d.setUint32(8,total,true);out[16]=mode;let at=HEAD+ENTRY*tracks.length;for(let i=0;i<tracks.length;i++){const t=tracks[i],p=HEAD+i*ENTRY;d.setUint32(p,at,true);d.setUint32(p+4,t.data.length,true);d.setUint32(p+8,t.samples,true);d.setUint16(p+12,t.rate,true);out[p+14]=t.codec;out[p+15]=t.k;const enc=new TextEncoder();let name='';for(const c of (t.title||'Untitled')){if(enc.encode(name+c).length>47)break;name+=c;}out.set(enc.encode(name),p+16);out.set(t.wave,p+64);out.set(t.data,at);at+=t.data.length;}d.setUint32(12,crc32(out.subarray(HEAD)),true);return out;}
-function parse(bytes){if(bytes.length<HEAD)throw Error('Short bank');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=d.getUint16(6,true);if(d.getUint32(0,true)!==0x31425053||d.getUint16(4,true)!==1||n>MAX||d.getUint32(8,true)!==bytes.length||bytes.length>CAP||HEAD+ENTRY*n>bytes.length||bytes[16]>1||crc32(bytes.subarray(HEAD))!==d.getUint32(12,true))throw Error('Invalid bank');const tracks=[];let at=HEAD+ENTRY*n;for(let i=0;i<n;i++){const p=HEAD+i*ENTRY,off=d.getUint32(p,true),size=d.getUint32(p+4,true),samples=d.getUint32(p+8,true),rate=d.getUint16(p+12,true),codec=bytes[p+14],k=bytes[p+15],q=Object.values(Q).find(x=>x.rate===rate&&x.codec===codec&&x.k===k);if(!q||!samples||size!==bytesFor(samples,q)||off!==at||size>bytes.length-at)throw Error('Invalid track');tracks.push({title:new TextDecoder().decode(bytes.subarray(p+16,p+64)).split('\0')[0],samples,rate,codec,k,wave:bytes.slice(p+64,p+96),data:bytes.slice(at,at+size)});at+=size;}if(at!==bytes.length)throw Error('Invalid trailing data');return {tracks,mode:bytes[16]};}
-return {N,CAP,MAX,HEAD,ENTRY,Q,G,C,W,info,bytesFor,encode,decode,bank,parse,crc32,resample,mdctEncode,mdctDecode,adpcmEncode,adpcmDecode};})();
+function parse(bytes){if(bytes.length<HEAD)throw Error('Short bank');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=d.getUint16(6,true);if(d.getUint32(0,true)!==0x31425053||d.getUint16(4,true)!==1||n>MAX||d.getUint32(8,true)!==bytes.length||bytes.length>CAP||HEAD+ENTRY*n>bytes.length||bytes[16]>1||crc32(bytes.subarray(HEAD))!==d.getUint32(12,true))throw Error('Invalid bank');const tracks=[];let at=HEAD+ENTRY*n;for(let i=0;i<n;i++){const p=HEAD+i*ENTRY,off=d.getUint32(p,true),size=d.getUint32(p+4,true),samples=d.getUint32(p+8,true),rate=d.getUint16(p+12,true),codec=bytes[p+14],k=bytes[p+15],q=[...Object.values(Q),...Object.values(LEGACY)].find(x=>x.rate===rate&&x.codec===codec&&x.k===k);if(!q||!samples||size!==bytesFor(samples,q)||off!==at||size>bytes.length-at)throw Error('Invalid track');tracks.push({title:new TextDecoder().decode(bytes.subarray(p+16,p+64)).split('\0')[0],samples,rate,codec,k,wave:bytes.slice(p+64,p+96),data:bytes.slice(at,at+size)});at+=size;}if(at!==bytes.length)throw Error('Invalid trailing data');return {tracks,mode:bytes[16]};}
+return {N,CAP,MAX,HEAD,ENTRY,Q,LEGACY,G,C,W,info,bytesFor,encode,decode,bank,parse,crc32,resample,mdctEncode,mdctDecode,compactEncode,compactDecode,compactFrame,compactStride,adpcmEncode,adpcmDecode};})();
 if(typeof module!=='undefined')module.exports=SENPAI;

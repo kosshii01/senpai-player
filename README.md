@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.2.0 — development prototype
+# SENPAI PLAYER v0.3.0 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -82,3 +82,7 @@ GPL-3.0-only. Derived from the LOTUS 39 project (https://github.com/kosshii01/lo
 [Open SENPAI Manager](https://kosshii01.github.io/senpai-player/). Japanese/English follows browser language, with persisted manual selection. Select tracks and quality, click Install on FM-1 to auto-convert and assemble a local FWSC, check the USB device and explicitly confirm writing. Download is optional. The fixed 480 KiB bank is reserved at target link time; CI validates the assembled package with JavaScript and upstream Python. No user audio is uploaded. Empty installations show QR. Hardware timing and actual USB update remain experimental until physical testing. The firmware rewrites the application, not an independent audio-only partition. Recovery requires an exact matching package or verified official firmware. Browser Web MIDI SysEx support required (desktop Chrome/Edge recommended).
 
 The web installer retains the exact prepared package in memory if an update fails; keep a downloaded FWSC for recovery after closing the page. The post-reboot identity check does not independently read back the bank. First-generation hardware build; physical testing is still required. No direct bank-only update yet.
+
+## v0.3.0: Compact MDCT
+
+Tiny, Balanced and Music use sorted combinatorial ranks for spectral indices and a gain/quantizer search that includes the legacy coefficient solution. Fixed frame payloads are 10, 15 and 23 bytes (previously 11, 18 and 27); same sample rates, duration and peak counts. Clear/High IMA ADPCM are unchanged. Legacy banks still decode; cached older conversions are regenerated. The new encoder optimizes squared spectral error, not a perceptual guarantee. See the benchmark and CI. Hardware CPU timing remains unverified.

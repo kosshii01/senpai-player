@@ -22,6 +22,8 @@ jobs:
         with:
           node-version: '22'
       - run: sh tests/run.sh
+      - name: Measure codec improvement
+        run: node tests/benchmark_codec.js
       - name: Build reserved-slot hardware target
         run: |
           set -euo pipefail

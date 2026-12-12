@@ -129,3 +129,5 @@ const errorTranslations={
   "Invalid ADPCM index": "不正なADPCMインデックスです。"
 };
 const errorText=s=>language==='ja'?(errorTranslations[s]??s):tr(s);
+
+// v0.3.0: compact combinatorial transform mode; old banks still decode.
