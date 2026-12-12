@@ -25,6 +25,7 @@ cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined tests/host.c -o "$tm
 "$tmp/host" "$tmp" bad-scroll
 "$tmp/host" "$tmp" bad-rank
 "$tmp/host" "$tmp" vbr
+"$tmp/host" "$tmp" exact
 "$tmp/host" "$tmp" bad-vbr
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -Itests -I"$tmp" tests/transport.c -o "$tmp/transport"
 "$tmp/transport"
