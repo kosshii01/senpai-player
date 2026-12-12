@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.4.0 — development prototype
+# SENPAI PLAYER v0.5.0 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -102,3 +102,7 @@ All 18 comparisons in this test set improved. Reproduce with `node tests/benchma
 ## v0.4.0: post-link bank loading and transfer verification
 
 The bank lives in a separate translation unit and the runtime reads it through an opaque volatile pointer, preventing compile-time empty-bank specialization. CI patches a compiled native executable and tests empty, populated, 205-second Music, bad CRC and invalid rank banks. The LCD distinguishes a valid empty bank from bank validation failure (E1 header, E2 bounds, E3 CRC, E4 entry/codec, E5 trailing data). USB MIDI bank-status query reports validated track count and payload CRC32; the installer requires them to match the prepared bank before displaying success. Progress counts unique requested flash.bin bytes, not estimated elapsed time or repeated requests; 100% only after reboot and bank status verification. This is transfer coverage, not a direct flash-write meter. Physical hardware validation remains necessary. Identity FM-1_964.
+
+## v0.5.0: LCD parity and Natural audio
+
+The Web LCD and device share a 240×240 pixel layout, black background and high-contrast RGB565 lime palette, bitmap ASCII labels and per-track 216×20 monochrome Unicode title bitmap (540 bytes, counted in bank capacity). Long titles are visually ellipsized on the LCD, full names remain scrollable in the manager. Playback waveform colors change with position; elapsed, duration, count and state share the same layout. New banks include the optional bitmap flag; existing SPB1 banks remain readable. Actual physical panel black level and color cannot be guaranteed from a photograph. Natural (8 kHz, 2-bit predictive waveform coding, 2,125 B/s) is an alternative to sparse MDCT for reducing tonal artifacts, with narrower bandwidth and possible quantization noise; existing Compact MDCT now uses a gentle 3-tap smoothing filter in both preview and device. The user should A/B the two on their actual audio. No source duration is changed. Hardware listening and timing are still unverified. FM-1_965.
