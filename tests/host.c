@@ -1,0 +1,7 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <assert.h>
+#include <string.h>
+#include "../src/bank.h"
+static unsigned char data[SP_CAP];
+int main(int argc,char**argv){assert(argc==2);char path[512];snprintf(path,sizeof path,"%s/fixture.spb",argv[1]);FILE*f=fopen(path,"rb");assert(f);size_t n=fread(data,1,sizeof data,f);fclose(f);SPBank b;assert(sp_open(&b,data,n)&&b.count==5);for(unsigned i=0;i<b.count;i++){SPTrack t;SPDecoder d;assert(sp_track(&b,i,&t));sp_start(&d,&t);snprintf(path,sizeof path,"%s/%s.pcm",argv[1],t.title);f=fopen(path,"rb");assert(f);for(unsigned j=0;j<t.samples;j++){int16_t ref;assert(fread(&ref,2,1,f)==1);int32_t v=sp_next(&d);if(v!=ref){fprintf(stderr,"%u/%u: %d != %d\n",i,j,v,ref);return 1;}}assert(sp_next(&d)==0);fclose(f);}data[n-1]^=1;assert(!sp_open(&b,data,n));puts("PASS: byte-exact browser/C decoded samples for all five qualities; CRC rejection");return 0;}

@@ -1,0 +1,11 @@
+tiny 8112 385
+balanced 10816 846
+music 16223 1863
+clear 21631 11220
+high 29810 15444
+PASS codec sizes, JS bank roundtrip, corrupt bank rejection
+PASS: byte-exact browser/C decoded samples for all five qualities; CRC rejection
+PASS transport: boot autoplay, stopped selection, playing selection, pause/resume, soundboard retrigger, natural end, stop, QR
+PASS Chromium injected-page test: audio addition, individual quality conversion, reordering, export, soundboard retrigger, stop, capacity overflow guard. No page errors.
+NOT VERIFIED: IndexedDB reload on normal origin (navigation blocked by environment), target Foma hardware compile, audio CPU timing, USB transfer, physical device behavior.
+PASS project backup export/import: restores source audio, track order, quality and mode.
