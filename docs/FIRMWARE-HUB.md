@@ -1,6 +1,6 @@
 # Firmware Hub submission preparation
 
-Status: not submitted. Owner-reported physical testing of v1.1.4 with a populated bank passed the main installation, playback, persistence and firmware-switching paths; exact empty-bank release asset and interrupted-update recovery remain untested.
+Status: not submitted. Owner-reported physical testing of v1.1.4 with a populated bank passed the main installation, playback, persistence and firmware-switching paths; the empty-bank release candidate also passed owner testing; interrupted-update recovery remains untested.
 
 ## Public listing
 - Name: SENPAI PLAYER
@@ -40,7 +40,7 @@ For v1.1.4, the owner reports the following results on a physical FM-1:
 - PASS: selected track retained after a power cycle.
 - PASS: SENPAI PLAYER v1.1.4 to SLOOP 2.8.5.
 - PASS: SLOOP 2.8.5 to SENPAI PLAYER v1.1.4.
-- NOT TESTED: exact empty-bank release candidate.
+- PASS (owner-reported): installation of the downloaded empty-bank release candidate, QR display, scanning the QR to open the manager, USB identity FM-1_114514, and switching to another custom firmware.
 - NOT TESTED: recovery after an interrupted update.
 
-Reported by the device owner; not independently witnessed. Physical chip revision, USB port name and tested package SHA-256 are not yet recorded. No claim of verification for the empty-bank release or interrupted-update recovery. The candidate artifact is available at https://github.com/kosshii01/senpai-player/actions/runs/48961417673/artifacts/16611072108 ; retain the exact tested file and its SHA256SUMS.txt for the release. See https://thefirmwarehub.com/kb/ and https://thefirmwarehub.com/submit/ for the publication requirements.
+Reported by the device owner; not independently witnessed. Physical chip revision, USB port name and tested package SHA-256 are not yet recorded. The owner reports testing the empty-bank candidate; its SHA-256 and the starting/return firmware versions have not yet been supplied. No claim of interrupted-update recovery testing. The populated-bank and empty-bank test paths are recorded separately. The candidate artifact is available at https://github.com/kosshii01/senpai-player/actions/runs/48961417673/artifacts/16611072108 ; retain the exact tested file and its SHA256SUMS.txt for the release. See https://thefirmwarehub.com/kb/ and https://thefirmwarehub.com/submit/ for the publication requirements.
