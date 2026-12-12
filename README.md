@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.6.0 — development prototype
+# SENPAI PLAYER v0.7.0 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -112,3 +112,7 @@ Natural v0.5.0 also chooses among four predictor coefficients independently per 
 ## v0.6.0: restore original LCD design
 
 The original v0.4.0 Canvas typography, colors and layout are restored on the Web. Hardware preserves the improved black/lime palette, uses antialiased proportional labels, matches the original waveform panel and progress coordinates, and shows the gray track count and mode/rate below the title. A long Unicode title is stored as a variable-width 2-bit alpha bitmap (2 + 6 × width bytes, counted in capacity), scrolls automatically at 25 px/s after a one-second dwell, with a 36px gap and repeats even when stopped. Short titles stay fixed. Legacy 540-byte title bitmaps remain readable. The player starts stopped in both modes; PLAY starts music, and soundboard keys still trigger immediately. Static hardware font is generated with Pillow + DejaVu Sans (install both for local builds), no font binaries distributed. Physical LCD color/typography cannot be pixel-identical to an arbitrary browser/monitor. No codec change in this version. FM-1_966.
+
+## v0.7.0: transport and display polish
+
+KNOB1 seeks in Music mode (one second per encoder step), preserving play/pause state. The decoder seeks by block index and primes MDCT overlap history rather than decoding the entire preceding song. SEQ cycles ONCE / REPEAT / ALL; Soundboard shows ONESHOT. Larger orange brand, orange STOPPED, saturated lime PLAYING, two-digit track count, and lower controls. The font atlas and new scrolling title bitmaps use 16 alpha levels (2 + 12 × width bytes per title, counted in capacity); old bitmaps remain supported. Physical LCD resolution remains 240×240. Silent startup and existing audio codecs retained. FM-1_967.

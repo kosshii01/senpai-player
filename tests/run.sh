@@ -19,6 +19,7 @@ cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined tests/host.c -o "$tm
 "$tmp/host" "$tmp" legacy
 "$tmp/host" "$tmp" bitmap
 "$tmp/host" "$tmp" scroll
+"$tmp/host" "$tmp" aa
 "$tmp/host" "$tmp" bad-scroll
 "$tmp/host" "$tmp" bad-rank
 cc -O2 -fsanitize=undefined -fno-sanitize-recover=undefined -Itests -I"$tmp" tests/transport.c -o "$tmp/transport"
