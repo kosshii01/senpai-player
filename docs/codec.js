@@ -63,29 +63,39 @@ function adpcmDecode(data,samples){const out=new Int16Array(samples);for(let p=0
 
 // Two-bit block adaptive DPCM. Predicts waveform directly rather than
 // discarding spectral bins. Each block has a PCM anchor and optimized step.
+// Predictor coefficient is stored in the formerly reserved fourth byte of
+// each 68-byte block. Mode 0 is compatible with the first Natural encoder.
+// All candidate evaluation is offline; the target performs only two adds,
+// a short multiply/shift, and the existing adaptive step calculation.
+const naturalCoeff=[0,4,7,8];
+function naturalPredict(prev,last,mode){return clamp(last+((last-prev)*naturalCoeff[mode]>>3),-32768,32767);}
 function naturalStep(pred,index,n){let s=steps[index],d=(s>>1)+((n&1)?s:0);return [clamp(pred+((n&2)?-d:d),-32768,32767),clamp(index+((n&1)?3:-2),0,88)];}
-function naturalEncode(x,notify=()=>{}){
+const naturalD=steps.map(s=>[s>>1,(s>>1)+s,-(s>>1),-((s>>1)+s)]);
+const naturalI=steps.map((_,i)=>[Math.max(0,i-2),Math.min(88,i+3),Math.max(0,i-2),Math.min(88,i+3)]);
+function naturalEncode(x,notify=()=>{},modes=4){
  const out=new Uint8Array(Math.ceil(x.length/256)*68);let previous=0;
  for(let p=0,b=0;p<x.length;p+=256,b+=68){
-  let avg=0;for(let i=1;i<Math.min(32,x.length-p);i++)avg+=Math.abs(x[p+i]-x[p+i-1]);avg/=Math.max(1,Math.min(31,x.length-p-1));let base=0;while(base<88&&steps[base]<avg)base++;
-  let best=Infinity,chosen=null,bestEnd=0;
-  for(const initial of new Set([previous,base,clamp(base-8,0,88),clamp(base+8,0,88),clamp(base+16,0,88)])){
-   let pred=x[p],index=initial,err=0,block=new Uint8Array(68);block[0]=pred&255;block[1]=pred>>8;block[2]=index;
-   for(let i=1;i<256;i++){
-    let target=x[Math.min(x.length-1,p+i)],next=x[Math.min(x.length-1,p+i+1)],score=Infinity,code=0,np=pred,ni=index;
-    for(let n=0;n<4;n++){let [v,j]=naturalStep(pred,index,n);let cost=(target-v)**2;
-     // One-step lookahead favors a step size that can follow the next transient.
-     if(i<255){let future=Infinity;for(let k=0;k<4;k++){let [z]=naturalStep(v,j,k);future=Math.min(future,(next-z)**2);}cost+=future*.35;}
-     if(cost<score){score=cost;code=n;np=v;ni=j;}}
-    pred=np;index=ni;err+=(target-pred)**2;block[4+((i-1)>>2)]|=code<<(((i-1)&3)*2);
+  const limit=Math.min(256,x.length-p);let best=Infinity,chosen=null,bestEnd=0;
+  for(let mode=0;mode<modes;mode++){
+   let avg=0;for(let i=1;i<Math.min(32,limit);i++)avg+=Math.abs(x[p+i]-naturalPredict(x[p+Math.max(0,i-2)],x[p+i-1],mode));avg/=Math.max(1,Math.min(31,limit-1));let base=0;while(base<88&&steps[base]<avg)base++;
+   for(const initial of new Set([previous,base,clamp(base-8,0,88),clamp(base+8,0,88),clamp(base+16,0,88)])){
+    let prev=x[p],last=prev,index=initial,err=0,block=new Uint8Array(68);block[0]=last&255;block[1]=last>>8;block[2]=index;block[3]=mode;
+    for(let i=1;i<256;i++){
+     const target=x[p+Math.min(i,limit-1)],next=x[p+Math.min(i+1,limit-1)],pred=naturalPredict(prev,last,mode),ds=naturalD[index],is=naturalI[index];let score=Infinity,code=0,np=last,ni=index;
+     for(let n=0;n<4;n++){const v=clamp(pred+ds[n],-32768,32767),j=is[n];let cost=(target-v)**2;
+      if(i<255){const zpred=naturalPredict(last,v,mode),d=naturalD[j];let future=Infinity;for(let k=0;k<4;k++){const z=clamp(zpred+d[k],-32768,32767);future=Math.min(future,(next-z)**2);}cost+=future*.35;}
+      if(cost<score){score=cost;code=n;np=v;ni=j;}
+     }
+     prev=last;last=np;index=ni;if(i<limit)err+=(target-last)**2;block[4+((i-1)>>2)]|=code<<(((i-1)&3)*2);
+    }
+    if(err<best){best=err;chosen=block;bestEnd=index;}
    }
-   if(err<best){best=err;chosen=block;bestEnd=index;}
   }
   out.set(chosen,b);previous=bestEnd;if(b%6800===0)notify(p/x.length);
  }
  return out;
 }
-function naturalDecode(data,samples){let out=new Int16Array(samples);for(let p=0,b=0;p<samples;p+=256,b+=68){let pred=(data[b]|data[b+1]<<8)<<16>>16,index=data[b+2];out[p]=pred;for(let i=1;i<256&&p+i<samples;i++){let n=(data[b+4+((i-1)>>2)]>>(((i-1)&3)*2))&3;[pred,index]=naturalStep(pred,index,n);out[p+i]=pred;}}return out;}
+function naturalDecode(data,samples){let out=new Int16Array(samples);for(let p=0,b=0;p<samples;p+=256,b+=68){let last=(data[b]|data[b+1]<<8)<<16>>16,prev=last,index=data[b+2],mode=data[b+3];out[p]=last;for(let i=1;i<256&&p+i<samples;i++){let n=(data[b+4+((i-1)>>2)]>>(((i-1)&3)*2))&3;let [v,j]=naturalStep(naturalPredict(prev,last,mode),index,n);prev=last;last=v;index=j;out[p+i]=last;}}return out;}
 function soften(pcm){let out=new Int16Array(pcm.length),a=pcm[0]||0,b=a;for(let i=0;i<pcm.length;i++){let c=pcm[i];out[i]=Math.floor((a+6*b+c)/8);a=b;b=c;}return out;}
 
 function waveform(x){const a=new Uint8Array(32);for(let k=0;k<32;k++){let max=0;for(let i=Math.floor(k*x.length/32);i<Math.floor((k+1)*x.length/32);i++)max=Math.max(max,Math.abs(x[i]));a[k]=Math.min(255,Math.round(max/128));}return a;}
