@@ -21,9 +21,12 @@ with sync_playwright() as p:
  page.reload();page.wait_for_function("document.querySelector('#trackcount').textContent==='1 TRACKS'");assert page.locator('#tracks select').input_value()=='natural'
  page.locator('#ab button').nth(0).locator('span').click();assert page.locator('#ab button.on').get_attribute('data-ab')=='original'
  page.locator('#install').click();page.wait_for_function("!document.querySelector('#downloadFwsc').disabled",timeout=60000)
- assert page.locator('#installSummary').text_content().startswith('FM-1_965 · 1 tracks');assert page.locator('#writeFirmware').is_disabled()
- assert page.evaluate('()=>{const b=titleRaster("日本語 初音ミク");return b.length===540&&b.some(v=>v!==0)}')
- assert page.evaluate('()=>{const c=document.createElement("canvas").getContext("2d");c.canvas.width=c.canvas.height=240;const a={index:0,count:1,mode:0,rate:8000,wave:new Uint8Array(32).fill(255),title:titleRaster("日本語"),elapsed:"0:00",duration:"3:25",ratio:0,playing:false};lcdFrame(c,a);let pixel=(x,y)=>Array.from(c.getImageData(x,y,1,1).data).slice(0,3).join(",");let unplayed=pixel(18,89);a.ratio=.5;lcdFrame(c,a);return pixel(18,89)!==unplayed&&pixel(18+31*6,89)===unplayed&&pixel(0,0)==="0,0,0"}')
+ assert page.locator('#installSummary').text_content().startswith('FM-1_966 · 1 tracks');assert page.locator('#writeFirmware').is_disabled()
+ assert page.evaluate('()=>{const b=titleRaster("日本語 初音ミク");const w=new DataView(b.buffer).getUint16(0,true);return b.length===2+6*w&&b.slice(2).some(v=>v!==0)&&b.slice(2).some(v=>v!==0&&v!==255)}')
+ assert page.evaluate('()=>{const c=document.querySelector("#lcd").getContext("2d");const p=(x,y)=>Array.from(c.getImageData(x,y,1,1).data).slice(0,3).join(",");return p(0,0)==="20,23,27"&&p(14,38)==="34,39,46"&&p(14,187)==="56,64,70"}')
+ assert page.evaluate('()=>{const w=titleWidth("日本語"+ " long title".repeat(30));return w>210&&titleOffset(w,0)===0&&titleOffset(w,1040)===1&&titleOffset(w,1000+(w+36)*40)===0&&titleOffset(100,5000)===0}')
+ page.evaluate('()=>{marqueeStart=performance.now()-1500;draw()}')
+ assert page.evaluate('()=>getComputedStyle(document.querySelector("#lcd")).imageRendering==="auto"')
  with page.expect_download() as d:page.locator('#downloadFwsc').click()
  d.value.save_as('/tmp/senpai-browser-test.fwsc')
  assert pathlib.Path('/tmp/senpai-browser-test.fwsc').stat().st_size>600000

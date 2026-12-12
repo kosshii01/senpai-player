@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build a local bank using pinned Foma; never flash. Requires Git, Python and Docker."""
-import argparse, pathlib, subprocess, tempfile, shutil, struct, zlib, json, hashlib
+import argparse, pathlib, subprocess, tempfile, shutil, struct, zlib, json, hashlib, sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 REF='885100f027356014b42a1d9c7d9902eb3ac41801'
 IMAGE='konsumer/foma-toolchain@sha256:722764b0fa28f2e19b53a001acc5b9c26af026b53c9b59ec89e4c078780bd42b'
@@ -13,6 +13,7 @@ def main():
   w=pathlib.Path(d)/'foma';run('git','clone','--no-checkout','https://github.com/konsumer/foma.git',str(w));run('git','checkout','--detach',REF,cwd=w)
   if sorted(x.name for x in (w/'src').glob('*.c'))!=['main.c']:raise RuntimeError('Unexpected upstream source layout')
   for x in (ROOT/'src').glob('*'):shutil.copy2(x,w/'src'/x.name)
+  run(sys.executable,str(ROOT/'tools/gen_lcd_font.py'),str(w/'src/lcd_aa_generated.h'))
   def array(data):return ''.join(','.join(map(str,data[i:i+32]))+',\n' for i in range(0,len(data),32))
   (w/'src/bank_slot.h').write_text('#pragma once\n#include <stdint.h>\nextern const uint8_t senpai_bank[];\n#define senpai_bank_size '+str(len(b))+'u\n')
   (w/'src/bank_slot.c').write_text('#include <stdint.h>\nconst uint8_t senpai_bank[]={\n'+array(b)+'};\n')

@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prepare antialiased UI font tools
+        run: |
+          python3 -m pip install pillow
+          sudo apt-get install -y fonts-dejavu-core
       - run: sh tests/run.sh
       - name: Measure codec improvement
         run: node tests/benchmark_codec.js
@@ -31,6 +35,7 @@ jobs:
           cd "$RUNNER_TEMP/foma"
           git checkout --detach 885100f027356014b42a1d9c7d9902eb3ac41801
           cp "$GITHUB_WORKSPACE"/src/* src/
+          python3 "$GITHUB_WORKSPACE/tools/gen_lcd_font.py" src/lcd_aa_generated.h
           cp "$GITHUB_WORKSPACE/firmware.json" .
           python "$GITHUB_WORKSPACE/tools/make_template.py" prepare "$PWD" "$GITHUB_WORKSPACE/docs/target"
           docker pull --platform linux/amd64 konsumer/foma-toolchain

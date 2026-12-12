@@ -6,6 +6,6 @@ def extract(raw):
  for at,start,end in [(0,2,32),(2,32,len(a)),(32,34,64),(34,0x120,0x120+m.APP_SLOT)]:assert m.crc16(a[start:end])==struct.unpack_from('<H',a,at)[0]
  return a[0x120:0x120+m.APP_SLOT]
 base=extract((t/'template.bin').read_bytes());off=meta['offset'];cap=meta['capacity']
-for name in ['empty','fixture','bitmap']:
+for name in ['empty','fixture','bitmap','scroll']:
  b=(d/(name+'.spb')).read_bytes();a=extract((d/(name+'.fwsc')).read_bytes());assert a[:off]==base[:off] and a[off+cap:]==base[off+cap:] and a[off:off+cap]==b+b'\xff'*(cap-len(b))
 print('PASS independent upstream Python CRC verification; only reserved bank slot changed')
