@@ -10,7 +10,7 @@ Status: not submitted, not physically verified for the proposed release.
 - Intended fixed identity: FM-1_114514 (confirm availability with the Hub before submission).
 - Dedicated installer: https://kosshii01.github.io/senpai-player/
 - License: GPL-3.0; no distributed music, samples or ROMs.
-- Card: docs/card.png, 240×240. It is an illustrative mockup derived from the original firmware framebuffer, not a physical screenshot. The fictional title ISLANDERS.wav and labels 08/10, 3:64, 8:10 are display-only; actual time formatting is unchanged. If the Hub requests a literal screenshot, use a verified capture instead.
+- Card: docs/card.png, 240×240. It is an illustrative mockup derived from the original firmware framebuffer, not a physical screenshot. The fictional title ISLANDERS.wav and labels 08/10, 1:14, 5:14 are display-only; actual time formatting is unchanged. If the Hub requests a literal screenshot, use a verified capture instead.
 - The original assets/lcd-preview.png is preserved.
 
 ## Before publishing the candidate
@@ -28,3 +28,6 @@ Test the exact release on a real FM-1:
 https://thefirmwarehub.com/submit/
 Use the dedicated installer rather than the Hub's one-click installation: users need to prepare an audio bank; a standalone release package contains no audio and shows the manager QR. Request "Install on its page".
 The owner must submit, confirm the email and supply the actual ownership verification code for fmhub.json. Do not invent the code or test results.
+
+## Owner-reported hardware test (2026-12-12)
+The owner reports successfully installing SENPAI PLAYER on a real FM-1, running it, and switching to another custom firmware. Exact SENPAI version/package identity and the starting/return firmware versions remain to be confirmed. This is not yet a verified test of the v1.1.4 release candidate or all Hub-required paths.
