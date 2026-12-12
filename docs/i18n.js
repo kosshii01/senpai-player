@@ -24,7 +24,6 @@ const translations={
   "合計再生時間": "Total duration",
   "収録上限": "Track limit",
   "128曲": "128 tracks",
-  "メタデータも含む正確なバンク容量。実機リンク検証後に確定します。": "Bank size includes metadata.",
   "実機へ転送（準備中）": "Install on FM-1 (coming soon)",
   "FWSC生成・USB書き込みは実機用ビルド検証後に有効化します。": "Firmware installation will be enabled after target-build checks.",
   "04 / 試聴": "04 / Preview",
@@ -35,7 +34,7 @@ const translations={
   "原音": "Original",
   "圧縮後": "Encoded",
   "音源はブラウザ内で処理され、外部サーバーに送信されません。IndexedDB保存はブラウザのデータ消去やプライベートモードの影響を受けます。大切なプロジェクトはバックアップしてください。": "Audio stays in your browser. Clearing browser data or private browsing can affect IndexedDB. Back up important projects.",
-  "独立開発のFM-1向けプロトタイプ。M-VAVE公式製品ではありません。": "Independent FM-1 prototype. Not affiliated with M-VAVE.",
+  "独立開発のFM-1向け音楽プレーヤー・サウンドボード。M-VAVE公式製品ではありません。": "Independent FM-1 music player and soundboard. Not affiliated with M-VAVE.",
   "ライブラリに追加 → ＋で収録 → 品質を選択 → 変換 → 圧縮後を試聴 → バンク出力。": "Add to library → + to include → choose quality → convert → preview → export or install.",
   "Tiny / Balanced / MusicはLOTUS系疎MDCT（6/8/12kHz）、Clear / HighはIMA ADPCM（16/22.05kHz）です。全てモノラル、全尺。高品質ほど収録時間が短くなります。": "Tiny / Balanced / Music use sparse MDCT (6/8/12 kHz); Clear / High use IMA ADPCM (16/22.05 kHz). All are mono and preserve duration. Higher quality reduces recording time.",
   "Musicでは選曲と再生を分離。Soundboardではパッドを押すたび先頭から再生（単音、前音を中断）。": "Music preserves transport state on selection. Soundboard retriggers from the start (single voice, replaces previous sound).",
@@ -82,14 +81,15 @@ const translations={
   "音源なしで初期化": "Install empty player",
   "転送の準備": "Prepare installation",
   "FM-1に書き込むファームウェアをブラウザ内で生成します。": "Build firmware entirely in this browser.",
-  "実機未検証の開発版です。復旧環境を準備し、USBを抜かないでください。": "Experimental, not hardware-verified. Prepare recovery tools and do not unplug USB.",
+  "実機での動作・更新・復旧試験済み。書き込み中はUSBを抜かないでください。": "Tested on physical hardware, including updates and recovery. Do not unplug USB during writing.",
+  "実機での更新・復旧試験済みです。書き込み前にバックアップし、書き込み中はUSBを抜かないでください。": "Updates and recovery tested on physical hardware. Back up before writing and do not unplug USB during the update.",
   "接続確認": "Check connection",
   "FWSCを保存": "Save FWSC",
   "書き込み開始": "Write firmware",
   "接続未確認": "Device not checked",
   "ファームウェアを準備しています…": "Preparing firmware…",
   "準備完了。USBでFM-1を1台だけ接続してください。": "Ready. Connect exactly one FM-1 by USB.",
-  "実機への書き込みに同意します。": "I accept the risks of writing experimental firmware.",
+  "ファームウェアと内蔵音源が上書きされることを理解し、書き込みに同意します。": "I understand that writing replaces the firmware and its embedded audio, and consent to the update.",
   "復旧モード：同じパッケージで再開することを確認しました。": "Recovery mode: I confirm this is the same interrupted package.",
   "書き込み中はUSBケーブルを抜かないでください。": "Do not unplug USB during the update.",
   "完了：": "Complete: ",
@@ -136,7 +136,7 @@ const errorText=s=>language==='ja'?(errorTranslations[s]??s):tr(s);
 
 Object.assign(translations,{'音源を実機で確認中…':'Verifying bank on device…','音源確認済み':'Audio bank verified'});
 
-Object.assign(translations,{"Tiny / Balanced / Musicは疎MDCT（6/8/12kHz）、Naturalは波形予測型2bit圧縮（8kHz）、Clear / HighはIMA ADPCM（16/22.05kHz）。金属的な響きが気になる曲はNaturalを試してください。全てモノラル、全尺。":'Tiny / Balanced / Music use sparse MDCT (6/8/12 kHz); Natural uses 2-bit predictive waveform compression (8 kHz); Clear / High use IMA ADPCM (16/22.05 kHz). Try Natural if metallic ringing is noticeable. All are mono and preserve duration.'});
+  "Tiny / Musicは疎MDCT（6/12kHz）、Balancedは適応型MDCT（8kHz）、Smart VBR / Smart VBR+は可変ビットレートMDCT（12kHz）、Naturalは波形予測型2bit圧縮（8kHz）、Clear / HighはIMA ADPCM（16/22.05kHz）。全てモノラル、全尺。曲ごとに詳細設定と試聴で調整できます。": "Tiny / Music use sparse MDCT (6/12 kHz), Balanced uses adaptive MDCT (8 kHz), Smart VBR / Smart VBR+ use variable-rate MDCT (12 kHz), Natural uses 2-bit predictive coding (8 kHz), and Clear / High use IMA ADPCM (16/22.05 kHz). All preserve full duration in mono. Fine-tune and preview each track.",
 
 Object.assign(translations,{"詳細設定":"Details","詳細設定あり":"Custom audio settings","音質の詳細設定":"Advanced audio settings","曲ごとに容量と音質を調整します。設定変更後は元音源から再変換します。":"Adjust size and quality per track. Changes re-encode from the original.","圧縮方式":"Codec","サンプルレート":"Sample rate","ビット配分":"Bit allocation","高域カット":"Low-pass cutoff","0＝自動。刺さる高音を抑えたい場合は下げてください。":"0 = automatic. Lower it to reduce harsh treble.","チャンネル":"Channel","モノラル合成":"Mono mix","入力ゲイン":"Input gain","全尺":"Full length","自動":"Auto","プリセットに戻す":"Reset to preset","変換エンジンが更新されたため再変換しています。":"Encoder updated; re-encoding existing tracks.","再変換完了。":"Re-encoding complete.","ページと実機用テンプレートのバージョンが異なります。Ctrl＋F5で再読み込みしてください。":"Page and firmware template versions differ. Reload with Ctrl+F5."});
 

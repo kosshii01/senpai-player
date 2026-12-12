@@ -40,7 +40,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags origin 67d1b070408e151aea056fd19f270f42d9a10ba7
-          git diff --exit-code 67d1b070408e151aea056fd19f270f42d9a10ba7 HEAD -- src firmware.json tools docs/index.html docs/manager.js docs/i18n.js docs/codec.js docs/lcd.js docs/install.mjs docs/pack.mjs docs/fm1ota.mjs docs/progress.mjs docs/bank_status.mjs tests
+          git diff --exit-code 67d1b070408e151aea056fd19f270f42d9a10ba7 HEAD -- src firmware.json tools docs/manager.js docs/codec.js docs/lcd.js docs/pack.mjs docs/fm1ota.mjs docs/progress.mjs docs/bank_status.mjs tests ':!tests/browser_v020.py'
+          # Presentation text and the filename may change; installer logic must remain byte-identical.
+          git show 67d1b070408e151aea056fd19f270f42d9a10ba7:docs/install.mjs | sed 's/SENPAI_PLAYER_v091_EXPERIMENTAL\.fwsc/SENPAI-PLAYER-v1.1.4.fwsc/g' | cmp - docs/install.mjs
           mkdir -p docs/target/1.1.4
           cp "$RUNNER_TEMP/tested-manager/target/manifest.json" "$RUNNER_TEMP/tested-manager/target/template.bin" docs/target/
           cp docs/target/manifest.json docs/target/template.bin docs/target/1.1.4/

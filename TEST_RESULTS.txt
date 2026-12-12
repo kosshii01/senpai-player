@@ -1,3 +1,10 @@
+SENPAI PLAYER v1.1.4 — verification summary (2026-12-12)
+PASS automated codec, transport, FWSC generation and browser/IndexedDB tests: https://github.com/kosshii01/senpai-player/actions/runs/48968349061
+PASS owner-reported hardware: V15 → SENPAI v1.1.4 → SLOOP 2.8.5 → SENPAI; USB identity FM-1_114514; music playback and track retention; empty-bank QR; interrupted USB update recovery.
+PASS released FWSC SHA-256 matches owner-supplied checksum: be424fb5605630a2e5ef426e2309c28b1a12a26866b15a4e53f6751f5c6c025f
+See docs/FIRMWARE-HUB.md for scope and remaining limits. Not all hardware revisions or codec timings have been tested.
+
+--- Historical initial prototype test log (not current verification status) ---
 tiny 8112 385
 balanced 10816 846
 music 16223 1863
