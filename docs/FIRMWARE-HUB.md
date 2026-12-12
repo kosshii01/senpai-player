@@ -1,6 +1,6 @@
 # Firmware Hub submission preparation
 
-Status: not submitted, not physically verified for the proposed release.
+Status: not submitted. Owner-reported physical testing of v1.1.4 with a populated bank passed the main installation, playback, persistence and firmware-switching paths; exact empty-bank release asset and interrupted-update recovery remain untested.
 
 ## Public listing
 - Name: SENPAI PLAYER
@@ -34,5 +34,18 @@ On the hub-release branch, GitHub Actions builds and tests v1.1.4 without deploy
 For populated-bank tests, download the local-manager artifact, extract it, open a terminal in the extracted folder containing index.html and run `python -m http.server 8100 --bind 127.0.0.1`. Open http://127.0.0.1:8100/ in Chrome or Edge and prepare an audio bank there. The live public Manager remains v0.9.2 until the new identity has been verified.
 For the Hub listing, use the exact empty-bank package and record its SHA-256; separately verify a personally populated package. The public GitHub release and Pages deployment must use the same candidate source after real-device verification.
 
-## Owner-reported hardware test (2026-12-12)
-The owner reports successfully installing SENPAI PLAYER on a real FM-1, running it, and switching to another custom firmware. Exact SENPAI version/package identity and the starting/return firmware versions remain to be confirmed. This is not yet a verified test of the v1.1.4 release candidate or all Hub-required paths.
+## Owner-reported hardware tests (2026-12-12)
+The owner confirmed an earlier successful v0.9.2 installation, playback and switch to another custom firmware (other firmware version unspecified).
+
+For v1.1.4, the owner reports the following results on a physical FM-1:
+- PASS: official V15 installed.
+- PASS: V15 to SENPAI PLAYER v1.1.4.
+- PASS: USB reports FM-1_114514.
+- PASS: normal music playback with a populated bank.
+- PASS: selected track retained after a power cycle.
+- PASS: SENPAI PLAYER v1.1.4 to SLOOP 2.8.5.
+- PASS: SLOOP 2.8.5 to SENPAI PLAYER v1.1.4.
+- NOT TESTED: exact empty-bank release candidate.
+- NOT TESTED: recovery after an interrupted update.
+
+Reported by the device owner; not independently witnessed. Physical chip revision, USB port name and tested package SHA-256 are not yet recorded. No claim of verification for the empty-bank release or interrupted-update recovery. The candidate artifact is available at https://github.com/kosshii01/senpai-player/actions/runs/48961417673/artifacts/16611072108 ; retain the exact tested file and its SHA256SUMS.txt for the release. See https://thefirmwarehub.com/kb/ and https://thefirmwarehub.com/submit/ for the publication requirements.
