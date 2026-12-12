@@ -1,4 +1,4 @@
-# SENPAI PLAYER v0.7.0 — development prototype
+# SENPAI PLAYER v0.8.0 — development prototype
 
 # [▶ OPEN SENPAI PLAYER — WEB MANAGER](https://kosshii01.github.io/senpai-player/)
 
@@ -122,3 +122,7 @@ The original v0.4.0 Canvas typography, colors and layout are restored on the Web
 ## v0.7.0: transport and display polish
 
 KNOB1 seeks in Music mode (one second per encoder step), preserving play/pause state. The decoder seeks by block index and primes MDCT overlap history rather than decoding the entire preceding song. SEQ cycles ONCE / REPEAT / ALL; Soundboard shows ONESHOT. Larger orange brand, orange STOPPED, saturated lime PLAYING, two-digit track count, and lower controls. The font atlas and new scrolling title bitmaps use 16 alpha levels (2 + 12 × width bytes per title, counted in capacity); old bitmaps remain supported. Physical LCD resolution remains 240×240. Silent startup and existing audio codecs retained. FM-1_967.
+
+## v0.8.0: adaptive audio and encoder migration
+
+Balanced now allocates 6/10/16 coefficients per frame using exact fixed-budget dynamic programming across eight frames. It reserves 154 bytes per packet (about 642 B/s at 8 kHz, versus 500 B/s previously). The advanced track dialog selects adaptive or fixed MDCT, 2-bit predictive or 4-bit IMA, rate, allocation, optional low-pass cutoff, mono/left/right and input gain. Audio is encoded from the original source. Encoder-revision and full settings are part of the cache key; previously converted selected tracks are automatically re-encoded after an engine upgrade. Versioned template URLs and script cache keys guard deployment mismatch; CRC and SHA checks remain mandatory. No LCD layout change. Physical audio quality and realtime load require testing. FM-1_968.

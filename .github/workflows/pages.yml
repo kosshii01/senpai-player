@@ -43,6 +43,10 @@ jobs:
           echo "Toolchain: $IMAGE"
           docker run --rm --init --platform linux/amd64 -v "$PWD:/work" -w /work "$IMAGE" python3 tools/build.py
           python "$GITHUB_WORKSPACE/tools/make_template.py" publish "$PWD" "$GITHUB_WORKSPACE/docs/target"
+      - name: Publish version-matched template paths
+        run: |
+          mkdir -p docs/target/0.8.0
+          cp docs/target/manifest.json docs/target/template.bin docs/target/0.8.0/
       - name: Verify browser FWSC builder
         run: |
           mkdir -p "$RUNNER_TEMP/test-bank"

@@ -17,11 +17,12 @@ with sync_playwright() as p:
  for selector in ['#library .name','#tracks .name']:
   el=page.locator(selector).first;assert el.text_content().endswith(longname);assert el.evaluate('(e)=>e.scrollWidth>e.clientWidth');assert el.evaluate('(e)=>{e.scrollLeft=e.scrollWidth;return e.scrollLeft>0}')
  page.locator('#tracks select').select_option('natural')
+ page.locator('#tracks').get_by_role('button',name='Details').click();page.locator('#qualityCodec').select_option('5');page.locator('#qualityRate').select_option('10000');page.locator('#qualityBudget').select_option('19');page.locator('#qualityCutoff').fill('3000');page.locator('#qualityApply').click();assert page.evaluate('()=>settings(cur()).rate===10000&&settings(cur()).codec===5&&settings(cur()).cutoff===3000')
  page.wait_for_function("document.querySelector('#savestate').textContent==='Saved locally'")
- page.reload();page.wait_for_function("document.querySelector('#trackcount').textContent==='1 TRACKS'");assert page.locator('#tracks select').input_value()=='natural'
+ page.reload();page.wait_for_function("document.querySelector('#trackcount').textContent==='1 TRACKS'");assert page.locator('#tracks select').input_value()=='natural';assert page.evaluate('()=>settings(cur()).rate===10000')
  page.locator('#ab button').nth(0).locator('span').click();assert page.locator('#ab button.on').get_attribute('data-ab')=='original'
  page.locator('#repeatPreview').click();assert page.locator('#repeatPreview').text_content()=='REPEAT';page.locator('#install').click();page.wait_for_function("!document.querySelector('#downloadFwsc').disabled",timeout=60000)
- assert page.locator('#installSummary').text_content().startswith('FM-1_967 · 1 tracks');assert page.locator('#writeFirmware').is_disabled()
+ assert page.locator('#installSummary').text_content().startswith('FM-1_968 · 1 tracks');assert page.locator('#writeFirmware').is_disabled()
  assert page.evaluate('()=>{const b=titleRaster("日本語 初音ミク");const w=new DataView(b.buffer).getUint16(0,true);return b.length===2+12*w&&b.slice(2).some(v=>v!==0)&&b.slice(2).some(v=>v!==0&&v!==255)}')
  assert page.evaluate('()=>{const c=document.querySelector("#lcd").getContext("2d");const p=(x,y)=>Array.from(c.getImageData(x,y,1,1).data).slice(0,3).join(",");return p(0,0)==="20,23,27"&&p(14,45)==="34,39,46"&&p(14,196)==="56,64,70"}')
  assert page.evaluate('()=>{const w=titleWidth("日本語"+ " long title".repeat(30));return w>210&&titleOffset(w,0)===0&&titleOffset(w,1040)===1&&titleOffset(w,1000+(w+36)*40)===0&&titleOffset(100,5000)===0}')
@@ -30,7 +31,8 @@ with sync_playwright() as p:
  with page.expect_download() as d:page.locator('#downloadFwsc').click()
  d.value.save_as('/tmp/senpai-browser-test.fwsc')
  assert pathlib.Path('/tmp/senpai-browser-test.fwsc').stat().st_size>600000
- page.locator('#closeInstall').click();assert not errors,errors
+ page.locator('#closeInstall').click();assert page.evaluate('()=>cache.has(key(cur()))');page.wait_for_function("document.querySelector('#savestate').textContent==='Saved locally'")
+ page.evaluate('''async()=>{const d=await readDB();d.cache=d.cache.map(([k,v])=>[cur().id+':old-engine:balanced',v]);await new Promise((r,j)=>{const t=db.transaction('projects','readwrite');t.objectStore('projects').put(d,'current');t.oncomplete=r;t.onerror=j;});}''');page.reload();page.wait_for_function('typeof cur==="function"&&cur()&&cache.has(key(cur()))&&!busy',timeout=60000);assert page.evaluate('()=>[...cache.keys()].every(k=>k.includes(S.ENGINE_REV))');assert not errors,errors
  ja=b.new_context(locale='ja-JP').new_page();ja.goto(url);assert ja.locator('html').get_attribute('lang')=='ja'
  other=b.new_context(locale='fr-FR').new_page();other.goto(url);assert other.locator('html').get_attribute('lang')=='en'
  print('PASS: full filename, extension and horizontal scrolling; compact MDCT browser worker; en/ja/fallback and saved language; IndexedDB reload; A/B label click; actual browser auto-convert and FWSC download; no unconfirmed write')

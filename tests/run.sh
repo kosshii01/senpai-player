@@ -7,6 +7,7 @@ node --check docs/codec.js
 node --check docs/manager.js
 node --check docs/lcd.js
 node tests/benchmark_natural.js
+node tests/benchmark_adaptive.js
 node tests/test_progress.mjs
 node tests/make_fixture.js "$tmp"
 python3 - "$tmp" <<'PY'
