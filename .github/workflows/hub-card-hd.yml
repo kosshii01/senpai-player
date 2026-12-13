@@ -1,0 +1,60 @@
+name: Publish approved high-resolution Hub card
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hub-card-hd.yml', '.github/scripts/render_hub_card.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: hub-card-hd
+  cancel-in-progress: false
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Reproduce and verify approved image
+        run: |
+          set -euo pipefail
+          git show 16553c293b7414f4c7a75a78844d63d331a96a32:docs/card.png > original-card.png || {
+            git fetch origin 16553c293b7414f4c7a75a78844d63d331a96a32
+            git show 16553c293b7414f4c7a75a78844d63d331a96a32:docs/card.png > original-card.png
+          }
+          docker run --rm -v "$PWD:/work" -w /work python:3.13-trixie sh -ec '
+            apt-get update
+            apt-get install -y --no-install-recommends fonts-dejavu-core
+            echo "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e  /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" | sha256sum -c -
+            echo "a4c5bc453ca281d90ea079e596da7ae0dfeb5777497c29ec254e76d97ff6f890  /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" | sha256sum -c -
+            pip install --no-cache-dir pillow==12.3.0 numpy==2.3.5
+            python .github/scripts/render_hub_card.py original-card.png approved-card.png
+          '
+      - name: Preserve original and replace only approved card
+        run: |
+          set -euo pipefail
+          cp original-card.png assets/hub-card-240.png
+          cp approved-card.png docs/card.png
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('docs/FIRMWARE-HUB.md')
+          s=p.read_text().replace('Status: not submitted.', 'Status: listed at https://thefirmwarehub.com/firmware/senpaiplayer/.').replace('docs/card.png, 240×240.', 'docs/card.png, 960×960 (owner-approved high-resolution redraw; original 240×240 preserved at assets/hub-card-240.png).')
+          p.write_text(s)
+          p=Path('docs/index.html')
+          p.write_text(p.read_text().replace('card.png?v=114514','card.png?v=114514-hd'))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/card.png assets/hub-card-240.png docs/FIRMWARE-HUB.md docs/index.html
+          if git diff --cached --quiet; then
+            echo 'Approved card already present'
+          else
+            git commit -m 'Publish owner-approved 960px Hub card; preserve original'
+            git push origin HEAD:main
+          fi
+      - name: Refresh public Web Manager preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
