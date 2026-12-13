@@ -1,6 +1,6 @@
 # Firmware Hub submission preparation
 
-Status: not submitted. Owner-reported physical testing of v1.1.4 with a populated bank passed the main installation, playback, persistence and firmware-switching paths; the empty-bank release candidate also passed owner testing; controlled interrupted USB-update recovery also passed on the owner's FM-1.
+Status: listed at https://thefirmwarehub.com/firmware/senpaiplayer/. Owner-reported physical testing of v1.1.4 with a populated bank passed the main installation, playback, persistence and firmware-switching paths; the empty-bank release candidate also passed owner testing; controlled interrupted USB-update recovery also passed on the owner's FM-1.
 
 ## Public listing
 - Name: SENPAI PLAYER
@@ -10,7 +10,7 @@ Status: not submitted. Owner-reported physical testing of v1.1.4 with a populate
 - Fixed identity: FM-1_114514 (Hub registration pending).
 - Dedicated installer: https://kosshii01.github.io/senpai-player/
 - License: GPL-3.0; no distributed music, samples or ROMs.
-- Card: docs/card.png, 240×240. It is an illustrative mockup derived from the original firmware framebuffer, not a physical screenshot. The fictional title ISLANDERS.wav and labels 08/10, 1:14, 5:14 are display-only; actual time formatting is unchanged. If the Hub requests a literal screenshot, use a verified capture instead.
+- Card: docs/card.png, 960×960 (owner-approved high-resolution redraw; original 240×240 preserved at assets/hub-card-240.png). It is an illustrative mockup derived from the original firmware framebuffer, not a physical screenshot. The fictional title ISLANDERS.wav and labels 08/10, 1:14, 5:14 are display-only; actual time formatting is unchanged. If the Hub requests a literal screenshot, use a verified capture instead.
 - The original assets/lcd-preview.png is preserved.
 
 ## Verification procedure (reference for future releases)
